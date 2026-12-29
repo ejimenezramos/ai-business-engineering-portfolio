@@ -55,6 +55,15 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [notice])
 
+  /** The title works as a home link: the text and the last analysis are kept. */
+  function goToRequirements(event) {
+    // Let the browser open a new tab when asked to.
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    if (showsResults) setIsEditing(true)
+    else document.getElementById('requirements').focus()
+  }
+
   function start(requirements) {
     setIsEditing(false)
     setTickets({})
@@ -66,9 +75,16 @@ export default function App() {
       {__PREVIEW__ && <PreviewBar />}
       <header className={showsResults ? 'bg-(--stage-from)' : ''}>
         <div className="mx-auto flex min-h-20 max-w-[92rem] items-center justify-between gap-2 px-5 sm:px-8 lg:px-12">
-          <h1 className="flex items-center gap-3 text-lg leading-tight font-extrabold sm:text-xl">
-            <Logo />
-            AI Requirements Analyzer
+          <h1 className="text-lg leading-tight font-extrabold sm:text-xl">
+            <a
+              href="/"
+              title="Back to the requirements"
+              onClick={goToRequirements}
+              className="flex min-h-11 items-center gap-3 rounded-xl underline-offset-4 hover:underline"
+            >
+              <Logo />
+              AI Requirements Analyzer
+            </a>
           </h1>
           <div className="flex items-center gap-1">
             {showsResults && (
