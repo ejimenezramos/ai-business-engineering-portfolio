@@ -31,6 +31,9 @@ API_VERSION = "v1beta"
 # the next visitors do not wait for it again.
 COOLDOWN_SECONDS = 900
 
+# Overload often lasts a few seconds. If every model fails, wait and go round again.
+PAUSES_SECONDS = (3, 6)
+
 # The default level makes the user wait much longer for a similar analysis.
 THINKING = types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
 
@@ -80,12 +83,22 @@ class GeminiRequirementsModel:
         if self._client is None:
             raise AINotConfigured()
         first_error = None
-        for model in self._queue():
-            try:
-                return self._ask(model, prompt, config), model
-            except MODEL_ERRORS as error:
-                self._failed_at[model] = time.monotonic()
-                first_error = first_error or error
+        pending = self._queue()
+        for pause in (*PAUSES_SECONDS, None):
+            overloaded = []
+            for model in pending:
+                try:
+                    return self._ask(model, prompt, config), model
+                except MODEL_ERRORS as error:
+                    self._failed_at[model] = time.monotonic()
+                    first_error = first_error or error
+                    # Not worth insisting on a used-up quota or a slow model.
+                    if isinstance(error, AIUnavailable):
+                        overloaded.append(model)
+            pending = overloaded
+            if not pending or pause is None:
+                break
+            time.sleep(pause)
         raise first_error
 
     def _ask(self, model: str, prompt: str, config: dict) -> str:

@@ -19,10 +19,6 @@ test('adds up a stage only when every task has figures', () => {
   expect(stageEffort({ tasks: [task, { effort: null }] })).toBeNull()
 })
 
-test('the example adds up to the 15-25 days Gemini gave', () => {
-  expect(SAMPLE_ANALYSIS.plan.development).toEqual({ min: 15, max: 25 })
-})
-
 test('draws written ranges only when every entry can be read in one unit', () => {
   expect(readRanges(items('3–5 days', '2 to 4 days', '1 day')).max).toBe(5)
   expect(readRanges(items('3-5 días', '2 días')).max).toBe(5)
@@ -49,7 +45,7 @@ test('the Markdown report keeps every piece of the analysis', () => {
     ]),
     ...estimation.assumptions,
     ...risks.flatMap((r) => [r.topic, r.detail]),
-    '| Data Modeling | Day 3–5 | Not needed | Day 4–6 |',
+    '| Incident Submission and Tracking | Day 15–26 | Day 17–30 | Day 18–32 |',
   ]
   for (const text of texts) expect(markdown).toContain(text)
 })

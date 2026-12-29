@@ -43,6 +43,11 @@ GEMINI_JSON = {
 }
 
 
+@pytest.fixture(autouse=True)
+def no_pauses(monkeypatch):
+    monkeypatch.setattr(gemini_client, "PAUSES_SECONDS", (0, 0))
+
+
 class FakeGemini(GeminiRequirementsModel):
     """The real client with only the network call replaced."""
 
@@ -205,7 +210,9 @@ def test_key_is_not_printed():
         ([503, 200], None, ["main", "backup"]),
         ([429, 200], None, ["main", "backup"]),
         ([404, 200], None, ["main", "backup"]),
-        ([429, 404], AIRateLimited, ["main", "backup"]),
+        ([503, 503, 200], None, ["main", "backup", "main"]),
+        ([429, 429], AIRateLimited, ["main", "backup"]),
+        ([429, 503, 503, 503], AIRateLimited, ["main", "backup", "backup", "backup"]),
         ([403, 200], AINotConfigured, ["main"]),
     ],
 )

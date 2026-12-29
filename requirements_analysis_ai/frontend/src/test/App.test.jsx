@@ -34,33 +34,33 @@ test('shows the plan and the three result blocks', async () => {
   render(<App />)
   await user.type(field(), TEXT)
   await submit()
-  expect(await screen.findByRole('heading', { name: /Delivery plan: 16.5–28/ })).toHaveFocus()
+  expect(await screen.findByRole('heading', { name: /Delivery plan: 26–47/ })).toHaveFocus()
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ requirements: TEXT })
   expect(
     screen.getByRole('button', {
-      name: /Data Modeling.*in the test environment on day 5.*in production on day 6/,
+      name: /Incident Submission.*in the test environment on day 26.*in production on day 32/,
     }),
   ).toBeVisible()
-  expect(screen.getByRole('heading', { name: 'Data Modeling' })).toBeVisible()
-  expect(screen.getByText('Accepted: day 9–14')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Incident Submission and Tracking' })).toBeVisible()
+  expect(screen.getByText('Accepted: day 17–30')).toBeVisible()
 
   await user.click(screen.getByRole('radio', { name: 'Lowest estimate' }))
-  expect(screen.getByRole('button', { name: /Data Modeling.*test environment on day 3/ })).toBeVisible()
+  expect(screen.getByRole('button', { name: /Incident Submission.*test environment on day 15/ })).toBeVisible()
 
   await user.click(screen.getByRole('tab', { name: /Technical tasks/ }))
   await user.keyboard('{ArrowRight}')
   expect(screen.getByRole('tab', { name: /Effort estimate/ })).toHaveFocus()
   expect(screen.getByRole('heading', { name: 'What the estimate assumes' })).toBeVisible()
   await user.keyboard('{End}')
-  expect(screen.getByRole('heading', { name: 'Notification Requirements' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Notification system' })).toBeVisible()
 })
 
 test('a stage of the timeline opens its detail', async () => {
   render(<App />)
   await user.click(screen.getByRole('button', { name: 'See an example analysis' }))
   await user.click(screen.getByRole('tab', { name: /Risks/ }))
-  await user.click(screen.getByRole('button', { name: /^Data Modeling|Data Modeling:/ }))
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Data Modeling' })).toHaveFocus())
+  await user.click(screen.getByRole('button', { name: /^Incident Submission/ }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Incident Submission and Tracking' })).toHaveFocus())
 })
 
 test('the requirements can be edited without losing the analysis', async () => {

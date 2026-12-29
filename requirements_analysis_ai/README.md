@@ -26,7 +26,7 @@ It is meant for the people who stand between business and engineering: software 
 | --- | --- |
 | ![Risks in the dark theme](docs/screenshots/risks-dark.png) | ![Mobile view](docs/screenshots/mobile.png) |
 
-The screenshots show the example analysis. Its tasks, assumptions and risks are a real Gemini answer; the days and the risk labels were added by hand.
+The screenshots show the example analysis: a real Gemini answer, recorded from the deployed application.
 
 ## The modernization
 
@@ -89,7 +89,7 @@ requirements_analysis_ai/
 | Decision | Reason |
 | --- | --- |
 | `google-genai` replaces `google-generativeai` | It is Google's current SDK; the previous one is no longer developed. The original Streamlit version still uses the old one. |
-| Same model, `gemini-flash-latest`, with backups | It is an alias that Google moves to new releases. The newest one is often overloaded, so the service tries `gemini-3.6-flash` and `gemini-3.5-flash-lite` when it does not answer, and leaves it for last during fifteen minutes. The report says which model was used. |
+| Same model, `gemini-flash-latest`, with backups | It is an alias that Google moves to new releases. The newest one is often overloaded, above all in the free tier, so the service tries `gemini-3.6-flash` and `gemini-3.5-flash-lite` when it does not answer, and leaves it for last during fifteen minutes. The report says which model was used. |
 | Low thinking level | The default level made the user wait over a minute. |
 | JSON output with a schema | The interface no longer depends on reading free text. The schema keeps what the Markdown prompt already returned and adds days per task, UAT and release. |
 | Fallback to the original prompt | If the JSON is not valid, the service repeats the request with the original Markdown prompt and reads it with the original `split_analysis_sections`. Tests compare both with `ai_service.py`. |
