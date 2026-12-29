@@ -23,7 +23,7 @@ function formatWait(seconds) {
   return `${Math.ceil(seconds / 3600)} h`
 }
 
-export default function ErrorState({ error, onRetry }) {
+export default function ErrorState({ error, onRetry, onShowSample }) {
   const heading = useRef(null)
   const [wait, setWait] = useState(error.retryAfter ?? 0)
 
@@ -49,17 +49,26 @@ export default function ErrorState({ error, onRetry }) {
         </h2>
         <p className="mt-2">{error.message}</p>
         <p className="mt-1">Your requirements are still in the text field.</p>
-        {!FINAL.includes(error.code) && (
+        <div className="mt-5 flex flex-wrap gap-3">
+          {!FINAL.includes(error.code) && (
+            <button
+              type="button"
+              aria-disabled={wait > 0}
+              onClick={() => wait === 0 && onRetry()}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 font-semibold text-on-accent aria-disabled:cursor-not-allowed aria-disabled:bg-sunken aria-disabled:text-ink"
+            >
+              <RotateCcw aria-hidden size={18} />
+              {wait > 0 ? `Try again in ${formatWait(wait)}` : 'Try again'}
+            </button>
+          )}
           <button
             type="button"
-            aria-disabled={wait > 0}
-            onClick={() => wait === 0 && onRetry()}
-            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 font-semibold text-on-accent aria-disabled:cursor-not-allowed aria-disabled:bg-sunken aria-disabled:text-ink"
+            onClick={onShowSample}
+            className="min-h-11 rounded-xl border border-control px-4 font-semibold hover:bg-sunken"
           >
-            <RotateCcw aria-hidden size={18} />
-            {wait > 0 ? `Try again in ${formatWait(wait)}` : 'Try again'}
+            See an example analysis
           </button>
-        )}
+        </div>
       </div>
     </section>
   )

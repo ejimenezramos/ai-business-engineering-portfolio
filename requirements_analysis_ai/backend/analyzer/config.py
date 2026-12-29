@@ -24,7 +24,13 @@ class Settings:
     gemini_api_key: str | None = field(default=None, repr=False)
     gemini_model: str = "gemini-flash-latest"
     # Tried in order when the main model is overloaded, too slow or withdrawn.
-    gemini_backup_models: tuple[str, ...] = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
+    # Google's capacity is per model. The light ones answer in seconds, so they go first.
+    gemini_backup_models: tuple[str, ...] = (
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+    )
     gemini_timeout_seconds: int = 30
     max_requirements_chars: int = 8000
     rate_limit_requests: int = 5

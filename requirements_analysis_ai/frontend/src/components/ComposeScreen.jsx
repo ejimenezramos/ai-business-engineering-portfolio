@@ -52,7 +52,7 @@ export default function ComposeScreen({
       <div>
         {isLoading && <LoadingStatus startedAt={startedAt} />}
         {status === 'error' ? (
-          <ErrorState error={error} onRetry={onRetry} />
+          <ErrorState error={error} onRetry={onRetry} onShowSample={onShowSample} />
         ) : (
           <>
             <FlowPicture isWorking={isLoading} />

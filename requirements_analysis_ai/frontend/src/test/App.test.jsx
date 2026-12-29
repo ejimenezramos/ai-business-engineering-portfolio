@@ -105,6 +105,7 @@ test('an error keeps the text and can be retried', async () => {
     expect(screen.getByRole('heading', { name: 'The analysis could not be completed' })).toHaveFocus(),
   )
   expect(field()).toHaveValue(TEXT)
+  expect(screen.getByRole('button', { name: 'See an example analysis' })).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByRole('heading', { name: /Delivery plan/ })).toBeVisible()
 })
