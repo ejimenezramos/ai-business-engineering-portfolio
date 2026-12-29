@@ -70,3 +70,12 @@ class AnalysisReport(BaseModel):
     stages: list[Stage]
     estimation: Estimation
     risks: list[Risk]
+
+
+class Translation(BaseModel):
+    """The requirements in English, when they were written in another language."""
+
+    language: str
+    # None when no translation service answered and the text was used as it was.
+    provider: str | None
+    text: str

@@ -1,79 +1,78 @@
-import { ClipboardCheck, Code, Rocket } from 'lucide-react'
+import { BriefShape } from './Brief.jsx'
 
-// Lane = [start, development, UAT, release], as a share of the width.
+// Lane = [x, y, development, UAT, release], in units of the drawing.
 const LANES = [
-  [0, 24, 9, 6],
-  [24, 21, 12, 6],
-  [45, 15, 11, 6],
-  [60, 19, 13, 8],
+  [34, 300, 150, 66, 44],
+  [150, 360, 146, 78, 44],
+  [262, 420, 134, 72, 50],
 ]
-const LINES = [92, 78, 86, 54]
+const RIBBONS = [
+  ['M150 196C150 262 78 236 78 300', '#ff6b3d'],
+  ['M196 196C196 284 226 262 226 360', '#ffc531'],
+  ['M242 190C250 300 338 276 338 420', '#6db6ff'],
+]
 
 /**
- * What the tool does, as a picture: written lines become stages that are built,
- * accepted and released. While `isWorking`, a light runs along the lanes.
+ * What the tool does, as a picture: a page of requirements becomes stages that
+ * are built, accepted and released. While `isWorking`, the page reads and the
+ * ribbons keep flowing.
  */
 export default function FlowPicture({ isWorking }) {
   return (
-    <div aria-hidden className="select-none">
-      <div className="relative z-10 ml-[4%] w-[58%] rounded-xl bg-white p-5 shadow-[0_24px_50px_-18px_rgb(0_0_0/0.6)]">
-        <div className="space-y-2.5">
-          {LINES.map((width, index) => (
-            <div
-              key={index}
-              className={`h-2.5 rounded-full ${index === 1 ? 'bg-[#6ea4ff]' : index === 3 ? 'bg-[#ffc04a]' : 'bg-[#cfd9e6]'}`}
-              style={{ width: `${width}%` }}
-            />
-          ))}
-        </div>
-      </div>
+    <svg
+      aria-hidden
+      viewBox="0 0 560 500"
+      className="block w-full rounded-[2rem] bg-[#0a6557] dark:bg-[#0f7a69]"
+      fill="none"
+    >
+      <circle cx="470" cy="84" r="118" fill="#ffc531" />
+      <circle cx="470" cy="84" r="72" fill="#ff6b3d" />
+      <path d="M0 470c120-46 210 34 330-6s170-30 230-10v46H0z" fill="#06443a" />
 
-      <svg viewBox="0 0 400 74" className="-my-1 block w-full" fill="none" strokeWidth="3" strokeLinecap="round">
-        <path d="M60 0C60 40 24 30 24 72" stroke="#6ea4ff" />
-        <path d="M120 0C120 44 118 30 118 72" stroke="#6ea4ff" />
-        <path d="M180 0C180 40 204 34 204 72" stroke="#ffc04a" />
-        <path d="M232 0C232 40 266 34 266 72" stroke="#42d8a4" />
-      </svg>
+      {RIBBONS.map(([path, colour], index) => (
+        <path
+          key={colour}
+          d={path}
+          pathLength="1"
+          stroke={colour}
+          strokeWidth="20"
+          strokeLinecap="round"
+          strokeDasharray={isWorking ? '0.55 0.45' : '1'}
+          className={
+            isWorking ? 'animate-[flow_1.8s_linear_infinite]' : 'animate-[draw_0.7s_ease-out_backwards]'
+          }
+          style={{ animationDelay: `${index * 140}ms` }}
+        />
+      ))}
 
-      <div className="relative overflow-hidden rounded-2xl border border-navy-line bg-[#0b1d38] p-4 sm:p-5">
-        <div className="absolute inset-0 grid grid-cols-6">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="border-l border-navy-line/50 first:border-0" />
-          ))}
-        </div>
-        <div className="relative space-y-3">
-          {LANES.map(([start, build, uat, live], lane) => (
-            <div key={lane} className="relative h-11 sm:h-13">
-              <div
-                className={`absolute inset-y-0 flex origin-left gap-1 ${isWorking ? 'opacity-35' : 'animate-[grow_0.7s_cubic-bezier(0.2,0.8,0.2,1)_backwards]'}`}
-                style={{ left: `${start}%`, width: `${build + uat + live}%`, animationDelay: `${lane * 130 + 200}ms` }}
-              >
-                {[
-                  [Code, build, 'bg-build text-on-build'],
-                  [ClipboardCheck, uat, 'bg-uat text-on-uat'],
-                  [Rocket, live, 'bg-live text-on-live'],
-                ].map(([Icon, share, fill], index) => (
-                  <div
-                    key={index}
-                    style={{ flexGrow: share, flexBasis: 0 }}
-                    className={`grid min-w-0 place-items-center overflow-hidden rounded-md ${fill}`}
-                  >
-                    <Icon size={18} />
-                  </div>
-                ))}
-              </div>
-              {isWorking && (
-                <div className="absolute inset-0 overflow-hidden rounded-md">
-                  <div
-                    className="h-full w-1/4 animate-[sweep_1.9s_ease-in-out_infinite] bg-linear-to-r from-transparent via-[#6ea4ff]/70 to-transparent"
-                    style={{ animationDelay: `${lane * 170}ms` }}
-                  />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+      {LANES.map(([x, y, build, uat, live], lane) => (
+        <g key={y} className={isWorking ? 'opacity-45' : ''}>
+          <g
+            className={isWorking ? '' : 'animate-[grow_0.6s_cubic-bezier(0.2,0.8,0.2,1)_backwards]'}
+            style={{ transformOrigin: `${x}px ${y}px`, animationDelay: `${lane * 150 + 450}ms` }}
+          >
+            <rect x={x} y={y} width={build} height="44" rx="12" fill="#6db6ff" />
+            <rect x={x + build + 5} y={y} width={uat} height="44" rx="12" fill="#ffc531" />
+            <rect x={x + build + uat + 10} y={y} width={live} height="44" rx="12" fill="#4fe3ac" />
+            <g stroke="#06211d" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+              <path d={`M${x + build / 2 - 7} ${y + 14}l-8 8 8 8m14-16l8 8-8 8`} />
+              <path d={`M${x + build + 5 + uat / 2 - 9} ${y + 22}l6 7 12-14`} />
+              <path d={`M${x + build + uat + 10 + live / 2} ${y + 31}v-17m-7 7l7-7 7 7`} />
+            </g>
+          </g>
+        </g>
+      ))}
+
+      <g transform="translate(300 122) rotate(9)">
+        <path
+          d="M-52-66H52a12 12 0 0 1 12 12V54a12 12 0 0 1-12 12H-52a12 12 0 0 1-12-12V-54a12 12 0 0 1 12-12z"
+          fill="#4fe3ac"
+        />
+        <path d="M4-34h36M4-14h24" stroke="#0a6557" strokeWidth="8" strokeLinecap="round" />
+      </g>
+      <g transform="translate(196 124) rotate(-7)">
+        <BriefShape mood={isWorking ? 'reading' : 'happy'} />
+      </g>
+    </svg>
   )
 }

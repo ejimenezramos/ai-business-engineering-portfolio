@@ -20,25 +20,22 @@ export default function ComposeScreen({
 }) {
   const isLoading = status === 'loading'
   return (
-    <main className="mx-auto grid max-w-[88rem] items-center gap-x-16 gap-y-12 px-5 pt-6 pb-14 sm:px-8 lg:min-h-[calc(100dvh-5rem)] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:px-12 lg:pt-2">
-      <div>
-        {hasAnalysis && !isLoading && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="mb-5 -ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 font-semibold hover:bg-navy-line/50"
-          >
-            <ArrowLeft aria-hidden size={18} />
-            Back to the last analysis
-          </button>
-        )}
-        <h2 className="text-[2.6rem] leading-[1.02] font-extrabold tracking-[-0.03em] sm:text-6xl">
-          From a business request to a delivery plan
-        </h2>
-        <p className="mt-4 mb-7 max-w-[56ch] text-lg text-navy-muted">
-          Gemini turns it into technical tasks with their effort, a timeline up to production and the
-          questions to settle first.
-        </p>
+    <main className="mx-auto max-w-[92rem] px-5 pt-4 pb-14 sm:px-8 lg:px-12">
+      {hasAnalysis && !isLoading && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-4 -ml-3 inline-flex min-h-11 items-center gap-2 rounded-full px-3 font-bold hover:bg-stage-deep"
+        >
+          <ArrowLeft aria-hidden size={18} />
+          Back to the last analysis
+        </button>
+      )}
+      <h2 className="font-wide text-[clamp(2.1rem,6.7vw,6.6rem)] leading-[0.94] font-black">
+        Business request in. <br className="max-sm:hidden" />
+        Delivery plan out.
+      </h2>
+      <div className="mt-8 grid items-start gap-x-10 gap-y-10 lg:mt-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Composer
           text={text}
           onTextChange={onTextChange}
@@ -47,26 +44,24 @@ export default function ComposeScreen({
           isLoading={isLoading}
           autoFocus={isEditing}
         />
-      </div>
-
-      <div>
-        {isLoading && <LoadingStatus startedAt={startedAt} />}
         {status === 'error' ? (
           <ErrorState error={error} onRetry={onRetry} onShowSample={onShowSample} />
         ) : (
-          <>
+          <div>
             <FlowPicture isWorking={isLoading} />
-            {!isLoading && (
+            {isLoading ? (
+              <LoadingStatus startedAt={startedAt} />
+            ) : (
               <button
                 type="button"
                 onClick={onShowSample}
-                className="mt-6 inline-flex min-h-12 items-center gap-2.5 rounded-xl border border-navy-line px-4 font-semibold transition-colors hover:border-build hover:bg-navy-line/40"
+                className="mt-5 inline-flex min-h-12 items-center gap-2.5 rounded-full bg-ink px-5 text-lg font-bold text-canvas hover:opacity-90"
               >
-                <Play aria-hidden size={18} className="text-build" />
+                <Play aria-hidden size={18} fill="currentColor" />
                 See an example analysis
               </button>
             )}
-          </>
+          </div>
         )}
       </div>
     </main>

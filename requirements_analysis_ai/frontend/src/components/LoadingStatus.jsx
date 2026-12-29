@@ -8,10 +8,13 @@ export default function LoadingStatus({ startedAt }) {
   }, [startedAt])
 
   return (
-    <div className="mb-7">
-      <h2 className="text-2xl font-extrabold">Gemini is reading your requirements</h2>
-      <p className="mt-1 text-navy-muted">
-        This usually takes less than a minute. <span className="tabular-nums">Elapsed: {seconds} s</span>
+    <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-6">
+      <h2 className="font-wide text-2xl font-extrabold">Gemini is reading your requirements</h2>
+      <p className="text-stage-muted">
+        {seconds < 25
+          ? 'This usually takes less than a minute.'
+          : 'Google is busy, so we are trying other Gemini models.'}{' '}
+        <span className="tabular-nums">Elapsed: {seconds} s</span>
       </p>
     </div>
   )

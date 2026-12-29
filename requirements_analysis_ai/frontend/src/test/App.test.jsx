@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App.jsx'
@@ -45,7 +45,9 @@ test('shows the plan and the three result blocks', async () => {
   expect(screen.getByText('Accepted: day 17–30')).toBeVisible()
 
   await user.click(screen.getByRole('radio', { name: 'Lowest estimate' }))
-  expect(screen.getByRole('button', { name: /Incident Submission.*test environment on day 15/ })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: /Incident Submission.*test environment on day 15/ }),
+  ).toBeVisible()
 
   await user.click(screen.getByRole('tab', { name: /Technical tasks/ }))
   await user.keyboard('{ArrowRight}')
@@ -60,7 +62,9 @@ test('a stage of the timeline opens its detail', async () => {
   await user.click(screen.getByRole('button', { name: 'See an example analysis' }))
   await user.click(screen.getByRole('tab', { name: /Risks/ }))
   await user.click(screen.getByRole('button', { name: /^Incident Submission/ }))
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Incident Submission and Tracking' })).toHaveFocus())
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Incident Submission and Tracking' })).toHaveFocus(),
+  )
 })
 
 test('the requirements can be edited without losing the analysis', async () => {
@@ -97,12 +101,12 @@ test('without figures it shows the tasks and explains why there is no timeline',
 })
 
 test('an error keeps the text and can be retried', async () => {
-  fetch.mockResolvedValueOnce(failure(502, 'ai_unavailable')).mockResolvedValueOnce(success())
+  fetch.mockResolvedValueOnce(failure(503, 'ai_unavailable')).mockResolvedValueOnce(success())
   render(<App />)
   await user.type(field(), TEXT)
   await submit()
   await waitFor(() =>
-    expect(screen.getByRole('heading', { name: 'The analysis could not be completed' })).toHaveFocus(),
+    expect(screen.getByRole('heading', { name: /Everyone wants to talk to Gemini/ })).toHaveFocus(),
   )
   expect(field()).toHaveValue(TEXT)
   expect(screen.getByRole('button', { name: 'See an example analysis' })).toBeVisible()
@@ -115,7 +119,7 @@ test('a usage limit blocks the retry until the wait is over', async () => {
   render(<App />)
   await user.type(field(), TEXT)
   await submit()
-  await screen.findByRole('heading', { name: 'Usage limit reached' })
+  await screen.findByRole('heading', { name: 'You are on a roll' })
   await user.click(await screen.findByRole('button', { name: /Try again in 2 min/ }))
   expect(fetch).toHaveBeenCalledTimes(1)
 })
@@ -125,7 +129,7 @@ test('a lost connection is explained', async () => {
   render(<App />)
   await user.type(field(), TEXT)
   await submit()
-  expect(await screen.findByRole('heading', { name: 'No connection with the server' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'We lost the connection' })).toBeVisible()
 })
 
 test('loading can be cancelled', async () => {
@@ -138,9 +142,12 @@ test('loading can be cancelled', async () => {
   render(<App />)
   await user.type(field(), TEXT)
   await submit()
-  expect(screen.getByRole('button', { name: 'Analyzing requirements' })).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByRole('button', { name: 'Analyzing requirements' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  )
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(screen.getByRole('heading', { name: /From a business request/ })).toBeVisible()
+  expect(screen.getByRole('heading', { name: /Business request in/ })).toBeVisible()
   expect(field()).toHaveValue(TEXT)
 })
 
@@ -157,7 +164,11 @@ test('empty sections say so, as in the original version', async () => {
   fetch.mockResolvedValue(
     reply(200, {
       plan: null,
-      report: { stages: [], estimation: { total: null, breakdown: [], assumptions: [], notes: [] }, risks: [] },
+      report: {
+        stages: [],
+        estimation: { total: null, breakdown: [], assumptions: [], notes: [] },
+        risks: [],
+      },
     }),
   )
   render(<App />)
@@ -173,4 +184,51 @@ test('the example is labelled and does not call the server', async () => {
   await user.click(screen.getByRole('button', { name: 'See an example analysis' }))
   expect(screen.getByText('Example.')).toBeVisible()
   expect(fetch).not.toHaveBeenCalled()
+})
+
+test('imports a sample record through the disabled sign-in', async () => {
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'ServiceNow' }))
+  expect(screen.getByRole('heading', { name: 'Sign-in is disabled in this MVP' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Sign in with ServiceNow' })).toBeDisabled()
+  for (const input of screen.getAllByRole('textbox', { name: /address|name|Password/ })) {
+    expect(input).toBeDisabled()
+  }
+  await user.click(screen.getByRole('button', { name: 'Continue with sample data' }))
+  await user.click(screen.getByRole('radio', { name: /CHG0042016/ }))
+  await user.click(screen.getByRole('button', { name: 'Use as requirements' }))
+  expect(field().value).toMatch(/^Alerts when a cold room/)
+  expect(screen.getByText('Loaded from CHG0042016, a sample record.')).toBeVisible()
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('a task becomes a simulated change request', async () => {
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'See an example analysis' }))
+  await user.click(screen.getByRole('button', { name: /Create change request: Develop the incident/ }))
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByText(/This MVP is not connected to ServiceNow/)).toBeVisible()
+  expect(dialog.getByText('Working days 13 to 17 of the plan (highest estimate)')).toBeVisible()
+  await user.click(dialog.getByRole('button', { name: 'See the API request' }))
+  expect(dialog.getByText(/POST \/api\/now\/table\/change_request/)).toBeVisible()
+  await user.click(dialog.getByRole('button', { name: 'Simulate creation' }))
+  expect(dialog.getByText('DEMO-CHG-001 created, in the simulation')).toBeVisible()
+  await user.click(dialog.getByRole('button', { name: 'Back to the plan' }))
+  expect(screen.getByRole('button', { name: /View change request: Develop the incident/ })).toHaveTextContent(
+    'DEMO-CHG-001',
+  )
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('says when the requirements were translated', async () => {
+  fetch.mockResolvedValue(
+    reply(200, {
+      ...SAMPLE_ANALYSIS,
+      translation: { language: 'Spanish', provider: 'MyMemory', text: 'Users must log incidents.' },
+    }),
+  )
+  render(<App />)
+  await user.type(field(), 'Los usuarios deben registrar incidencias.')
+  await submit()
+  expect(await screen.findByText('Translated from Spanish with MyMemory before the analysis')).toBeVisible()
 })

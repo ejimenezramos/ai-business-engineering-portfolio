@@ -2,6 +2,7 @@ import { Check, Copy, Download, ListChecks, MessageCircleQuestion, Scale } from 
 import { useRef, useState } from 'react'
 import { formatDays, sumRanges } from '../utils/days.js'
 import { toMarkdown } from '../utils/reportMarkdown.js'
+import ChangeRequestDialog from './ChangeRequestDialog.jsx'
 import EstimateView from './EstimateView.jsx'
 import PlanBand from './PlanBand.jsx'
 import RisksView from './RisksView.jsx'
@@ -25,7 +26,7 @@ function ActionButton({ icon: Icon, children, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-control px-4 font-semibold hover:bg-sunken"
+      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-control px-4 font-semibold hover:bg-sunken"
     >
       <Icon aria-hidden size={18} />
       {children}
@@ -33,10 +34,11 @@ function ActionButton({ icon: Icon, children, onClick }) {
   )
 }
 
-export default function ResultsScreen({ analysis, announce }) {
+export default function ResultsScreen({ analysis, announce, tickets, onCreateTicket }) {
   const { report, plan, requirements, model } = analysis
   const [selected, setSelected] = useState('tasks')
   const [copied, setCopied] = useState(false)
+  const [openTask, setOpenTask] = useState(null)
   const tabRefs = useRef({})
   const summary = summarize(analysis)
 
@@ -45,7 +47,14 @@ export default function ResultsScreen({ analysis, announce }) {
       id: 'tasks',
       title: 'Technical tasks',
       icon: ListChecks,
-      view: <StagesView stages={report.stages} plan={plan} />,
+      view: (
+        <StagesView
+          stages={report.stages}
+          plan={plan}
+          tickets={tickets}
+          onOpenTicket={(stageIndex, taskIndex) => setOpenTask({ stageIndex, taskIndex })}
+        />
+      ),
     },
     {
       id: 'estimate',
@@ -107,11 +116,11 @@ export default function ResultsScreen({ analysis, announce }) {
 
   return (
     <main>
-      <div className="on-navy bg-navy text-white">
+      <div className="bg-stage">
         <PlanBand analysis={analysis} onSelectStage={showStage} />
       </div>
 
-      <div className="mx-auto max-w-[88rem] px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
+      <div className="mx-auto max-w-[92rem] px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
         <div
           role="tablist"
           aria-label="Analysis sections"
@@ -131,17 +140,17 @@ export default function ResultsScreen({ analysis, announce }) {
               aria-controls={`panel-${id}`}
               tabIndex={selected === id ? 0 : -1}
               onClick={() => setSelected(id)}
-              className="group flex items-center gap-4 rounded-2xl border border-line bg-surface px-5 py-4 text-left transition-colors hover:border-accent aria-selected:border-accent aria-selected:bg-accent aria-selected:text-on-accent"
+              className="group flex items-center gap-4 rounded-3xl border-2 border-line bg-surface px-5 py-4 text-left transition-colors hover:border-control aria-selected:border-ink aria-selected:bg-ink aria-selected:text-canvas"
             >
               <Icon
                 aria-hidden
                 size={30}
                 strokeWidth={1.8}
-                className="shrink-0 text-accent group-aria-selected:text-on-accent"
+                className="shrink-0 text-accent group-aria-selected:text-canvas"
               />
               <span className="flex min-w-0 flex-col">
-                <span className="font-display text-xl leading-tight font-extrabold">{title}</span>
-                <span className="text-muted group-aria-selected:text-on-accent">{summary[id]}</span>
+                <span className="text-xl leading-tight font-extrabold">{title}</span>
+                <span className="text-muted group-aria-selected:text-canvas">{summary[id]}</span>
               </span>
             </button>
           ))}
@@ -181,6 +190,16 @@ export default function ResultsScreen({ analysis, announce }) {
           </div>
         </footer>
       </div>
+
+      {openTask && (
+        <ChangeRequestDialog
+          analysis={analysis}
+          {...openTask}
+          ticket={tickets[`${openTask.stageIndex}-${openTask.taskIndex}`]}
+          onCreate={() => onCreateTicket(`${openTask.stageIndex}-${openTask.taskIndex}`)}
+          onClose={() => setOpenTask(null)}
+        />
+      )}
     </main>
   )
 }

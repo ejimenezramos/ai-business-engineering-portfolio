@@ -1,3 +1,5 @@
+## 🔗 AI Requirements Analyzer, live: https://ai-requirements-analyzer-production.up.railway.app
+
 # AI Business & Engineering Portfolio
 
 This repository contains a professional portfolio of projects focused on the
@@ -45,6 +47,7 @@ and Railway.
 ## 🛠 Technologies & Concepts
 
 - Python
+- Machine translation & language detection
 - Artificial Intelligence & Large Language Models (LLMs)
 - Prompt Engineering
 - Business Requirements Analysis

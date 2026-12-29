@@ -2,6 +2,7 @@ import { Code, Moon, PenLine, Sun } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { requestAnalysis as callBackend } from './api/analysisClient.js'
 import * as preview from './api/previewClient.js'
+import { BriefShape } from './components/Brief.jsx'
 import ComposeScreen from './components/ComposeScreen.jsx'
 import PreviewBar from './components/PreviewBar.jsx'
 import ResultsScreen from './components/ResultsScreen.jsx'
@@ -14,19 +15,21 @@ const SOURCE_URL =
 const requestAnalysis = __PREVIEW__ ? preview.requestAnalysis : callBackend
 
 const Logo = () => (
-  <svg aria-hidden className="shrink-0 max-[400px]:hidden" width="30" height="26" viewBox="0 0 30 26" fill="none" strokeWidth="3.6" strokeLinecap="round">
-    <path d="M2 4h11M8 13h9M13 22h7" stroke="#6ea4ff" />
-    <path d="M19 4h2M23 13h0.5M26 22h0" stroke="#ffc04a" />
-    <path d="M27 4h0.5M28 13h0" stroke="#42d8a4" />
+  <svg aria-hidden className="shrink-0 max-[400px]:hidden" width="42" height="42" viewBox="-124 -124 248 248">
+    <circle r="124" fill="#ff6b3d" />
+    <g transform="scale(0.9)">
+      <BriefShape />
+    </g>
   </svg>
 )
 
-const headerButton =
-  'grid size-11 place-items-center rounded-xl transition-colors hover:bg-navy-line/60'
+const roundButton = 'grid size-11 place-items-center rounded-full transition-colors hover:bg-stage-deep'
 
 export default function App() {
   const [text, setText] = useState('')
   const [isEditing, setIsEditing] = useState(false)
+  // Simulated ServiceNow tickets of the current analysis, by "stage-task".
+  const [tickets, setTickets] = useState({})
   const [notice, setNotice] = useState({ text: '', visible: false })
   const [theme, toggleTheme] = useTheme()
   const { status, analysis, error, startedAt, analyze, cancel, show } = useAnalysis(requestAnalysis)
@@ -54,15 +57,16 @@ export default function App() {
 
   function start(requirements) {
     setIsEditing(false)
+    setTickets({})
     analyze(requirements)
   }
 
   return (
-    <div className={showsResults ? '' : 'on-navy min-h-dvh bg-navy text-white'}>
+    <div className={showsResults ? '' : 'min-h-dvh bg-stage'}>
       {__PREVIEW__ && <PreviewBar />}
-      <header className="on-navy bg-navy text-white">
-        <div className="mx-auto flex min-h-20 max-w-[88rem] items-center justify-between gap-2 px-5 sm:px-8 lg:px-12">
-          <h1 className="flex items-center gap-3 text-lg leading-tight font-extrabold tracking-tight sm:text-xl">
+      <header className={showsResults ? 'bg-(--stage-from)' : ''}>
+        <div className="mx-auto flex min-h-20 max-w-[92rem] items-center justify-between gap-2 px-5 sm:px-8 lg:px-12">
+          <h1 className="flex items-center gap-3 text-lg leading-tight font-extrabold sm:text-xl">
             <Logo />
             AI Requirements Analyzer
           </h1>
@@ -71,7 +75,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
-                className="inline-flex sm:mr-2 min-h-11 items-center gap-2 rounded-xl bg-white px-4 font-semibold text-[#0f2747] hover:bg-[#dfe9fb] max-sm:px-3"
+                className="inline-flex sm:mr-2 min-h-11 items-center gap-2 rounded-full bg-ink px-5 font-bold text-canvas hover:opacity-90 max-sm:px-3"
               >
                 <PenLine aria-hidden size={18} />
                 <span className="max-sm:sr-only">Edit requirements</span>
@@ -83,7 +87,7 @@ export default function App() {
               aria-label="Dark theme"
               aria-pressed={theme === 'dark'}
               title="Dark theme"
-              className={headerButton}
+              className={roundButton}
             >
               {theme === 'dark' ? <Sun aria-hidden size={20} /> : <Moon aria-hidden size={20} />}
             </button>
@@ -91,7 +95,7 @@ export default function App() {
               href={SOURCE_URL}
               aria-label="Source code on GitHub"
               title="Source code on GitHub"
-              className={headerButton}
+              className={roundButton}
             >
               <Code aria-hidden size={20} />
             </a>
@@ -100,7 +104,17 @@ export default function App() {
       </header>
 
       {showsResults ? (
-        <ResultsScreen analysis={analysis} announce={announce} />
+        <ResultsScreen
+          analysis={analysis}
+          announce={announce}
+          tickets={tickets}
+          onCreateTicket={(key) =>
+            setTickets((current) => ({
+              ...current,
+              [key]: `DEMO-CHG-${String(Object.keys(current).length + 1).padStart(3, '0')}`,
+            }))
+          }
+        />
       ) : (
         <ComposeScreen
           status={status}
@@ -116,6 +130,7 @@ export default function App() {
           onShowSample={() => {
             if (!text.trim()) setText(SAMPLE_REQUIREMENTS)
             setIsEditing(false)
+            setTickets({})
             show({ ...SAMPLE_ANALYSIS, requirements: SAMPLE_REQUIREMENTS, sampleNote: SAMPLE_NOTE })
           }}
           onBack={() => {
@@ -129,7 +144,7 @@ export default function App() {
         role="status"
         className={
           notice.visible
-            ? 'fixed bottom-5 left-1/2 -translate-x-1/2 rounded-xl bg-ink px-4 py-3 text-canvas'
+            ? 'fixed bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-ink px-5 py-3 font-semibold text-canvas'
             : 'sr-only'
         }
       >

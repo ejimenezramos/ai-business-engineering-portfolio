@@ -15,6 +15,9 @@ from .api.routes import RequirementsTooLong, router
 from .config import Settings
 from .domain.analysis_service import AnalysisService, RequirementsModel
 from .domain.errors import AnalysisError
+from .translation.language import foreign_language
+from .translation.providers import DeepL, MyMemory
+from .translation.translator import Translator
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -41,10 +44,19 @@ def error_response(status: int, code: str, message: str, retry_after: int | None
     )
 
 
-def create_app(settings: Settings | None = None, model: RequirementsModel | None = None) -> FastAPI:
+def build_translator(settings: Settings) -> Translator:
+    deepl = [DeepL(settings.deepl_api_key)] if settings.deepl_api_key else []
+    return Translator([*deepl, MyMemory(settings.mymemory_email)])
+
+
+def create_app(
+    settings: Settings | None = None,
+    model: RequirementsModel | None = None,
+    translator: Translator | None = None,
+) -> FastAPI:
     settings = settings or Settings.from_env()
     app = FastAPI(
-        title="AI Requirements Analyzer API", version="2.0.0", docs_url=DOCS_URL, redoc_url=None
+        title="AI Requirements Analyzer API", version="2.1.0", docs_url=DOCS_URL, redoc_url=None
     )
     app.state.settings = settings
     app.state.limiter = UsageLimiter(settings)
@@ -54,7 +66,9 @@ def create_app(settings: Settings | None = None, model: RequirementsModel | None
             settings.gemini_api_key,
             (settings.gemini_model, *settings.gemini_backup_models),
             settings.gemini_timeout_seconds,
-        )
+        ),
+        translate=(translator or build_translator(settings)).translate,
+        is_english=lambda text: foreign_language(text) is None,
     )
 
     @app.exception_handler(AnalysisError)

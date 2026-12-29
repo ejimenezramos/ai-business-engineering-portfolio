@@ -1,5 +1,6 @@
-import { ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
+import servicenow from '../assets/brands/servicenow.svg'
 import { dayNumber, formatDays, stageEffort } from '../utils/days.js'
 import { PHASES } from '../utils/phases.js'
 import InlineText from './InlineText.jsx'
@@ -52,7 +53,9 @@ function StageTimeline({ stage, effort, low, high }) {
               } max-md:rounded-md`}
             >
               <Icon aria-hidden size={18} className="shrink-0" />
-              <span className="whitespace-nowrap tabular-nums">{skipped ? 'None' : formatDays(efforts[key])}</span>
+              <span className="whitespace-nowrap tabular-nums">
+                {skipped ? 'None' : formatDays(efforts[key])}
+              </span>
             </div>
             <div className="md:mt-2 md:pr-2">
               <p className="leading-snug font-semibold">{label}</p>
@@ -65,16 +68,37 @@ function StageTimeline({ stage, effort, low, high }) {
   )
 }
 
-function StageCard({ stage, index, plan }) {
+function TicketButton({ ticket, task, onOpen }) {
+  const action = ticket ? 'View change request' : 'Create change request'
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={`${action}: ${task.description}`}
+      onClick={onOpen}
+      className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-[0.9375rem] font-bold whitespace-nowrap transition-colors ${
+        ticket ? 'border-live bg-live text-on-live' : 'border-control hover:bg-sunken'
+      }`}
+    >
+      {ticket ? <Check aria-hidden size={18} /> : <img src={servicenow} alt="" className="size-5" />}
+      {ticket ?? action}
+    </button>
+  )
+}
+
+function StageCard({ stage, index, plan, tickets, onOpenTicket }) {
   const [open, setOpen] = useState(true)
   const effort = stageEffort(stage)
   const count = `${stage.tasks.length} ${stage.tasks.length === 1 ? 'task' : 'tasks'}`
   return (
-    <li id={`stage-${index}`} className="scroll-mt-6 overflow-hidden rounded-2xl border border-line bg-surface">
+    <li
+      id={`stage-${index}`}
+      className="scroll-mt-6 overflow-hidden rounded-3xl border border-line bg-surface"
+    >
       <div className="p-5 sm:p-7">
         <h3
           tabIndex={-1}
-          className="flex items-baseline gap-3 text-2xl leading-tight font-extrabold tracking-tight"
+          className="flex items-baseline gap-3 font-wide text-2xl leading-tight font-extrabold sm:text-3xl"
         >
           <span aria-hidden className="text-accent tabular-nums">
             {index + 1}
@@ -83,7 +107,12 @@ function StageCard({ stage, index, plan }) {
         </h3>
         {plan && (
           <div className="mt-5">
-            <StageTimeline stage={stage} effort={effort} low={plan.lowest[index]} high={plan.highest[index]} />
+            <StageTimeline
+              stage={stage}
+              effort={effort}
+              low={plan.lowest[index]}
+              high={plan.highest[index]}
+            />
           </div>
         )}
         {stage.uat_focus && (
@@ -112,19 +141,26 @@ function StageCard({ stage, index, plan }) {
         {stage.tasks.map((task, i) => (
           <li
             key={i}
-            className="grid items-center gap-x-8 gap-y-2 border-t border-line py-3.5 md:grid-cols-[minmax(0,1fr)_auto]"
+            className="grid items-center gap-x-6 gap-y-3 border-t border-line py-4 lg:grid-cols-[minmax(0,1fr)_auto_14.5rem]"
           >
             <span className="max-w-[80ch] min-w-0 wrap-anywhere">
               <InlineText>{task.description}</InlineText>
             </span>
             {task.effort && (
-              <span className="flex items-center gap-3 md:justify-end">
+              <span className="flex items-center gap-3 lg:justify-end">
                 <DayBlocks effort={task.effort} />
-                <span className="min-w-22 font-display font-bold whitespace-nowrap tabular-nums md:text-right">
+                <span className="min-w-22 font-bold whitespace-nowrap tabular-nums lg:text-right">
                   {formatDays(task.effort)}
                 </span>
               </span>
             )}
+            <span className="lg:col-start-3 lg:justify-self-end">
+              <TicketButton
+                ticket={tickets[`${index}-${i}`]}
+                task={task}
+                onOpen={() => onOpenTicket(index, i)}
+              />
+            </span>
           </li>
         ))}
       </ul>
@@ -132,18 +168,26 @@ function StageCard({ stage, index, plan }) {
   )
 }
 
-export default function StagesView({ stages, plan }) {
+export default function StagesView({ stages, plan, tickets, onOpenTicket }) {
   if (stages.length === 0) return <p className="text-muted">No tasks identified.</p>
   return (
     <>
       {plan && (
         <p className="mb-5 flex flex-wrap items-center gap-x-2 text-muted">
-          Each square is one working day: solid for the lowest estimate, striped up to the highest.
+          Each square is one working day: solid for the lowest estimate, striped up to the highest. Any task
+          can become a ServiceNow change request, as a simulation.
         </p>
       )}
       <ol className="space-y-5">
         {stages.map((stage, index) => (
-          <StageCard key={index} stage={stage} index={index} plan={plan} />
+          <StageCard
+            key={index}
+            stage={stage}
+            index={index}
+            plan={plan}
+            tickets={tickets}
+            onOpenTicket={onOpenTicket}
+          />
         ))}
       </ol>
     </>

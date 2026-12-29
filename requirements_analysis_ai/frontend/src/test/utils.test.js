@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { SAMPLE_ANALYSIS, SAMPLE_REQUIREMENTS } from '../data/sample.js'
+import { buildChangeRequest } from '../utils/changeRequest.js'
 import { dayNumber, formatDays, stageEffort } from '../utils/days.js'
 import { readRanges, splitTotal } from '../utils/effortRanges.js'
+import { ERRORS, errorCopy } from '../utils/errorCopy.js'
 import { toMarkdown } from '../utils/reportMarkdown.js'
 import { validateRequirements } from '../utils/validate.js'
 
@@ -55,4 +58,30 @@ test('validates the input', () => {
   expect(validateRequirements('123456789012')).toMatch(/at least one sentence/)
   expect(validateRequirements('a'.repeat(8001))).toMatch(/1 characters over/)
   expect(validateRequirements('Los usuarios deben registrar incidencias.')).toBeNull()
+})
+
+test('a change request holds only what the analysis knows', () => {
+  const { fields, planned } = buildChangeRequest(SAMPLE_ANALYSIS, 1, 1)
+  expect(planned).toBe('Working days 18 to 22')
+  expect(fields.short_description).toBe(SAMPLE_ANALYSIS.report.stages[1].tasks[1].description)
+  expect(fields.test_plan).toBe(SAMPLE_ANALYSIS.report.stages[1].uat_focus)
+  expect(fields).not.toHaveProperty('backout_plan')
+
+  const long = 'word '.repeat(60)
+  const bare = {
+    report: { stages: [{ tasks: [{ description: long, effort: null }] }], risks: [] },
+    plan: null,
+  }
+  const result = buildChangeRequest(bare, 0, 0)
+  expect(result.planned).toBeNull()
+  expect(result.fields.short_description.length).toBeLessThanOrEqual(160)
+  expect(Object.keys(result.fields)).toEqual(['short_description', 'type', 'description'])
+})
+
+test('every error of the backend has its own text', () => {
+  const source = readFileSync('../backend/analyzer/domain/errors.py', 'utf8')
+  const codes = [...source.matchAll(/^ {4}code = "(\w+)"/gm)].map((m) => m[1])
+  expect(codes.length).toBeGreaterThan(10)
+  for (const code of codes.filter((c) => c !== 'analysis_failed')) expect(ERRORS).toHaveProperty(code)
+  expect(errorCopy({ code: 'something_new', message: 'x' }).title).toBe('Something tripped on our side')
 })

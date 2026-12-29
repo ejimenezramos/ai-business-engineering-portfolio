@@ -1,84 +1,81 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/red-hat-display/index.css';
-@import '@fontsource-variable/red-hat-text/index.css';
+@import '@fontsource-variable/archivo/wdth.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/* Colour tokens. Components use the names, never raw values. */
+/* Colour tokens. Components use the names, never raw values.
+   "stage" is the coloured ground of the start screen and of the timeline. */
 :root {
   color-scheme: light;
-  --navy: #0f2747;
-  --navy-line: #36527a;
-  --navy-muted: #b9c8dd;
-  --canvas: #f3f6f9;
+  --stage-from: #ffffff;
+  --stage-to: #bfeedf;
+  --stage-line: #8fc4b5;
+  --stage-muted: #35564e;
+  --stage-deep: #d9f3ea;
+  --canvas: #f6fbf9;
   --surface: #ffffff;
-  --sunken: #e8edf3;
-  --ink: #12233a;
-  --muted: #4a5b72;
-  --line: #ccd6e1;
-  --control: #74859b;
-  --accent: #1556d6;
-  --accent-soft: #e4ecfc;
-  --on-accent: #ffffff;
-  --risk: #a2371a;
-  --risk-soft: #fbe9e3;
-  --ambiguity: #755000;
-  --ambiguity-soft: #faf0da;
-  --missing: #1d5a6b;
-  --missing-soft: #e0f0f4;
-  --build: #1f62e6;
+  --sunken: #e6f2ee;
+  --ink: #06211d;
+  --muted: #45625b;
+  --line: #c9ddd6;
+  --control: #64857c;
+  --accent: #b93509;
+  --accent-soft: #ffe8df;
+  --action: #ff6b3d;
+  --action-hover: #ff8259;
+  --on-action: #220b02;
+  --focus: #06211d;
+  --risk: #a5290f;
+  --risk-soft: #ffe3da;
+  --ambiguity: #6d4c00;
+  --ambiguity-soft: #fff0c2;
+  --missing: #0c4f86;
+  --missing-soft: #dcedfd;
+  --build: #1767d6;
   --on-build: #ffffff;
-  --uat: #f5b02e;
-  --on-uat: #2b1d00;
-  --live: #0a7d57;
+  --uat: #ffc531;
+  --uat-edge: #a87400;
+  --on-uat: #2a1c00;
+  --live: #0a7f5c;
   --on-live: #ffffff;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --navy: #0a1626;
-  --navy-line: #35496a;
-  --navy-muted: #a9b9cf;
-  --canvas: #101d2f;
-  --surface: #17273d;
-  --sunken: #1e314b;
-  --ink: #e9eff7;
-  --muted: #a9b9cc;
-  --line: #2e435f;
-  --control: #7e92ab;
-  --accent: #86b3ff;
-  --accent-soft: #1f3a63;
-  --on-accent: #0a1626;
-  --risk: #ffab91;
-  --risk-soft: #46281f;
-  --ambiguity: #f2c66d;
-  --ambiguity-soft: #40331a;
-  --missing: #8fd3e6;
-  --missing-soft: #17404c;
-  --build: #6ea4ff;
-  --on-build: #0a1626;
-  --uat: #ffc04a;
-  --on-uat: #2b1d00;
-  --live: #42d8a4;
-  --on-live: #06281c;
-}
-
-/* Navy surfaces need the bright version of the phase colours in both themes. */
-.on-navy {
-  --build: #6ea4ff;
-  --on-build: #0a1626;
-  --uat: #ffc04a;
-  --on-uat: #2b1d00;
-  --live: #42d8a4;
-  --on-live: #06281c;
+  --stage-from: #010807;
+  --stage-to: #0b574c;
+  --stage-line: #2c6b60;
+  --stage-muted: #b4d6cd;
+  --stage-deep: #04201c;
+  --canvas: #04100e;
+  --surface: #0c211d;
+  --sunken: #17342e;
+  --ink: #ebf8f4;
+  --muted: #a9c7bf;
+  --line: #24463f;
+  --control: #7ba398;
+  --accent: #ff9c7a;
+  --accent-soft: #43241a;
+  --focus: #ffd04a;
+  --risk: #ffb09a;
+  --risk-soft: #4b2116;
+  --ambiguity: #ffd666;
+  --ambiguity-soft: #3f3210;
+  --missing: #9fd2ff;
+  --missing-soft: #123a5a;
+  --build: #6db6ff;
+  --on-build: #04182c;
+  --uat: #ffd04a;
+  --uat-edge: #ffd04a;
+  --live: #4fe3ac;
+  --on-live: #03281b;
 }
 
 @theme inline {
-  --font-display: 'Red Hat Display Variable', system-ui, sans-serif;
-  --font-sans: 'Red Hat Text Variable', system-ui, sans-serif;
-  --color-navy: var(--navy);
-  --color-navy-line: var(--navy-line);
-  --color-navy-muted: var(--navy-muted);
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --color-stage-line: var(--stage-line);
+  --color-stage-muted: var(--stage-muted);
+  --color-stage-deep: var(--stage-deep);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -88,7 +85,10 @@
   --color-control: var(--control);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
-  --color-on-accent: var(--on-accent);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-on-action: var(--on-action);
+  --color-focus: var(--focus);
   --color-risk: var(--risk);
   --color-risk-soft: var(--risk-soft);
   --color-ambiguity: var(--ambiguity);
@@ -98,6 +98,7 @@
   --color-build: var(--build);
   --color-on-build: var(--on-build);
   --color-uat: var(--uat);
+  --color-uat-edge: var(--uat-edge);
   --color-on-uat: var(--on-uat);
   --color-live: var(--live);
   --color-on-live: var(--on-live);
@@ -109,31 +110,55 @@
   }
   h1,
   h2,
-  h3 {
-    @apply font-display text-balance;
+  h3,
+  h4 {
+    text-wrap: balance;
   }
-  button:not([aria-disabled='true']) {
+  button:not([aria-disabled='true'], :disabled) {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--accent);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
-  }
-  .on-navy :focus-visible {
-    outline-color: #9cc2ff;
-  }
-  .on-navy .on-surface :focus-visible {
-    outline-color: var(--accent);
   }
   /* Headings that receive focus from script, to move screen readers there. */
   [tabindex='-1']:focus {
     outline: none;
   }
+  dialog::backdrop {
+    background: rgb(1 12 10 / 0.72);
+  }
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+/* The wide cut of Archivo is the voice of the product: titles and figures. */
+@utility font-wide {
+  font-stretch: 125%;
+  letter-spacing: -0.025em;
+}
+
+@utility bg-stage {
+  background-image: linear-gradient(180deg, var(--stage-from), var(--stage-to));
 }
 
 @keyframes grow {
   from {
     transform: scaleX(0);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* Loading: the ribbons keep flowing. They stand for activity, not progress. */
+@keyframes flow {
+  to {
+    stroke-dashoffset: -2;
   }
 }
 
@@ -143,13 +168,13 @@
   }
 }
 
-/* Loading: a light runs along the lanes. It stands for activity, not progress. */
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
+@keyframes read {
+  0%,
+  100% {
+    transform: translateX(-5px);
   }
-  to {
-    transform: translateX(400%);
+  50% {
+    transform: translateX(5px);
   }
 }
 

@@ -51,5 +51,6 @@ def create_analysis(body: AnalysisRequest, request: Request) -> AnalysisResponse
         report=analysis.report,
         plan=analysis.plan,
         model=analysis.model,
+        translation=analysis.translation,
         generated_at=datetime.now(UTC),
     )

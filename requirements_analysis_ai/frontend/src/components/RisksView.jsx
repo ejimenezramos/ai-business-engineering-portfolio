@@ -3,8 +3,8 @@ import InlineText from './InlineText.jsx'
 
 function Point({ topic, detail }) {
   return (
-    <li className="rounded-xl border border-line bg-surface p-5">
-      {topic && <h4 className="mb-1.5 font-display text-lg leading-snug font-bold wrap-anywhere">{topic}</h4>}
+    <li className="rounded-2xl border border-line bg-surface p-5">
+      {topic && <h4 className="mb-1.5 text-lg leading-snug font-bold wrap-anywhere">{topic}</h4>}
       <p className="wrap-anywhere">
         <InlineText>{detail}</InlineText>
       </p>
@@ -26,7 +26,7 @@ export default function RisksView({ risks }) {
         <div className="grid items-start gap-5 lg:auto-cols-fr lg:grid-flow-col">
           {groups.map(({ kind, title, hint, icon: Icon, style, points }) => (
             <section key={kind} aria-labelledby={`risk-${kind}`}>
-              <div className={`mb-4 flex items-start gap-4 rounded-xl p-5 ${style}`}>
+              <div className={`mb-4 flex items-start gap-4 rounded-2xl p-5 ${style}`}>
                 <Icon aria-hidden size={34} strokeWidth={1.8} className="shrink-0" />
                 <div>
                   <h3 id={`risk-${kind}`} className="text-xl leading-tight font-extrabold">

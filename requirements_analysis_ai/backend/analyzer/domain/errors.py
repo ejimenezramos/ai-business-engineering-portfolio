@@ -1,4 +1,8 @@
-"""Failures the API layer knows how to explain without leaking internals."""
+"""Failures the API layer knows how to explain without leaking internals.
+
+`code` is the contract with the interface, which has its own friendly text for
+each one (frontend/src/utils/errorCopy.js). `message` is the plain version.
+"""
 
 
 class AnalysisError(Exception):
@@ -14,13 +18,19 @@ class AnalysisError(Exception):
 class AINotConfigured(AnalysisError):
     code = "ai_not_configured"
     status = 503
-    message = "The AI service is not configured on the server."
+    message = "The server has no valid Gemini key."
 
 
 class AIRateLimited(AnalysisError):
     code = "ai_rate_limited"
     status = 429
-    message = "Gemini has reached its usage limit. Wait a moment and try again."
+    message = "Gemini received too many requests in the last minute. Wait and try again."
+
+
+class AIQuotaExhausted(AnalysisError):
+    code = "ai_quota_exhausted"
+    status = 429
+    message = "The Gemini quota of this demo is used up. Try again later."
 
 
 class AITimeout(AnalysisError):
@@ -31,8 +41,20 @@ class AITimeout(AnalysisError):
 
 class AIUnavailable(AnalysisError):
     code = "ai_unavailable"
-    status = 502
-    message = "Gemini is not available right now. Try again in a moment."
+    status = 503
+    message = "Gemini is overloaded right now. Try again in a moment."
+
+
+class AIBlocked(AnalysisError):
+    code = "ai_blocked"
+    status = 422
+    message = "Gemini's safety filters stopped this text. Rephrase it and try again."
+
+
+class AIAnswerTooLong(AnalysisError):
+    code = "ai_answer_too_long"
+    status = 422
+    message = "The analysis did not fit in one answer. Split the requirements into parts."
 
 
 class AIBadResponse(AnalysisError):

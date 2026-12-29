@@ -6,14 +6,18 @@ from threading import Thread
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from google.genai import errors
+from google.genai import errors, types
 
 from analyzer.ai import gemini_client
 from analyzer.ai.gemini_client import GeminiRequirementsModel
 from analyzer.api.limits import UsageLimiter
 from analyzer.config import Settings
 from analyzer.domain.errors import (
+    AIAnswerTooLong,
+    AIBadResponse,
+    AIBlocked,
     AINotConfigured,
+    AIQuotaExhausted,
     AIRateLimited,
     AITimeout,
     AIUnavailable,
@@ -22,6 +26,7 @@ from analyzer.domain.errors import (
     ServerBusy,
 )
 from analyzer.main import create_app
+from analyzer.translation.translator import Translator
 
 URL = "/api/v1/analyses"
 TEXT = "Users must be able to submit incidents and follow their status."
@@ -64,7 +69,7 @@ class FakeGemini(GeminiRequirementsModel):
 
 
 def client(model=None, **settings):
-    app = create_app(Settings(**settings), model or FakeGemini())
+    app = create_app(Settings(**settings), model or FakeGemini(), Translator([]))
     return TestClient(app, raise_server_exceptions=False)
 
 
@@ -90,6 +95,15 @@ def test_falls_back_to_markdown_when_json_is_invalid():
     body = response.json()
     assert body["report"]["stages"][0]["tasks"] == [{"description": "Do it", "effort": None}]
     assert body["plan"] is None
+
+
+def test_answer_in_another_language_is_not_accepted():
+    foreign = json.loads(json.dumps(GEMINI_JSON))
+    foreign["stages"][0]["tasks"][0]["description"] = "Crear el servicio que registra incidencias"
+    foreign["risks"][0]["detail"] = "No se sabe qué estados puede tener una incidencia"
+    model = FakeGemini(structured=json.dumps(foreign), markdown="## Technical Tasks\n- Do it now\n")
+    body = client(model).post(URL, json={"requirements": TEXT}).json()
+    assert body["report"]["stages"][0]["tasks"][0]["description"] == "Do it now"
 
 
 def test_unusable_answer_is_an_error():
@@ -176,10 +190,37 @@ def test_missing_key():
     assert (response.status_code, response.json()["error"]["code"]) == (503, "ai_not_configured")
 
 
+def quota(quota_id):
+    """The error Google documents for a quota, reduced to what matters here."""
+    details = [{"violations": [{"quotaId": quota_id}]}, {"retryDelay": "34.07s"}]
+    return {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "details": details}}
+
+
+def test_wait_announced_by_google_reaches_the_user():
+    error = gemini_client._quota_error(errors.APIError(429, quota("PerMinute")))
+    assert error.retry_after == 35
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ({"promptFeedback": {"blockReason": "SAFETY"}}, AIBlocked),
+        ({"candidates": [{"finishReason": "PROHIBITED_CONTENT"}]}, AIBlocked),
+        ({"candidates": [{"finishReason": "MAX_TOKENS"}]}, AIAnswerTooLong),
+        ({"candidates": []}, AIBadResponse),
+    ],
+)
+def test_answers_without_a_report(answer, expected):
+    with pytest.raises(expected):
+        GeminiRequirementsModel._text(types.GenerateContentResponse.model_validate(answer))
+
+
 @pytest.mark.parametrize(
     ("raised", "expected"),
     [
         (errors.APIError(429, {"error": {"message": "quota"}}), AIRateLimited),
+        (errors.APIError(429, quota("GenerateRequestsPerDayPerProject")), AIQuotaExhausted),
+        (errors.APIError(429, quota("GenerateRequestsPerMinutePerProject")), AIRateLimited),
         (errors.APIError(403, {"error": {"message": "denied"}}), AINotConfigured),
         (errors.APIError(400, {"error": {"message": "API key not valid."}}), AINotConfigured),
         (errors.APIError(504, {"error": {"message": "deadline"}}), AITimeout),
@@ -212,7 +253,7 @@ def test_key_is_not_printed():
         ([404, 200], None, ["main", "backup"]),
         ([503, 503, 200], None, ["main", "backup", "main"]),
         ([429, 429], AIRateLimited, ["main", "backup"]),
-        ([429, 503, 503, 503], AIRateLimited, ["main", "backup", "backup", "backup"]),
+        ([429, 503, 503, 503], AIUnavailable, ["main", "backup", "backup", "backup"]),
         ([403, 200], AINotConfigured, ["main"]),
     ],
 )

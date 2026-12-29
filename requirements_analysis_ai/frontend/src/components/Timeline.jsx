@@ -16,7 +16,7 @@ function Bar({ phase, span, scale }) {
   const Icon = phase.icon
   return (
     <div
-      className={`absolute inset-y-1 flex items-center justify-center gap-1.5 overflow-hidden rounded-md text-sm font-bold tabular-nums transition-[left,width] duration-500 ease-out ${phase.fill}`}
+      className={`absolute inset-y-1 flex items-center justify-center gap-1.5 overflow-hidden rounded-lg text-sm font-bold tabular-nums transition-[left,width] duration-500 ease-out ${phase.fill}`}
       style={{ left: `calc(${(span.start / scale) * 100}% + 1px)`, width: `calc(${share}% - 2px)` }}
     >
       {share > 9 && <Icon size={16} className="shrink-0 max-sm:hidden" />}
@@ -36,10 +36,17 @@ export default function Timeline({ stages, plan, estimate, onSelectStage }) {
   return (
     <div>
       <div className="relative">
-        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 left-0 lg:left-[17rem] lg:right-24">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 left-0 lg:left-[17rem] lg:right-24"
+        >
           {marks.map((week) => (
-            <div key={week} style={{ left: left(week) }} className="absolute inset-y-0 border-l border-navy-line/60">
-              <span className="absolute top-0 left-1.5 text-sm whitespace-nowrap text-navy-muted">
+            <div
+              key={week}
+              style={{ left: left(week) }}
+              className="absolute inset-y-0 border-l border-stage-line/70"
+            >
+              <span className="absolute top-0 left-1.5 text-sm whitespace-nowrap text-stage-muted">
                 {week === 0 ? 'Week 1' : week + 1}
               </span>
             </div>
@@ -56,10 +63,10 @@ export default function Timeline({ stages, plan, estimate, onSelectStage }) {
                 <button
                   type="button"
                   onClick={() => onSelectStage(index)}
-                  className="group grid w-full items-center rounded-lg py-1 text-left hover:bg-navy-line/35 lg:grid-cols-[17rem_minmax(0,1fr)_6rem]"
+                  className="group grid w-full items-center rounded-lg py-1 text-left hover:bg-stage-deep lg:grid-cols-[17rem_minmax(0,1fr)_6rem]"
                 >
                   <span className="flex items-baseline gap-2.5 px-2 leading-snug font-semibold max-lg:pt-1.5">
-                    <span aria-hidden className="w-4 shrink-0 text-right text-navy-muted tabular-nums">
+                    <span aria-hidden className="w-4 shrink-0 text-right text-stage-muted tabular-nums">
                       {index + 1}
                     </span>
                     <span className="min-w-0 wrap-anywhere underline-offset-4 group-hover:underline">
@@ -71,7 +78,7 @@ export default function Timeline({ stages, plan, estimate, onSelectStage }) {
                   </span>
                   <span aria-hidden className="relative block h-11">
                     <span
-                      className="absolute top-1/2 border-t-2 border-dashed border-navy-line"
+                      className="absolute top-1/2 border-t-2 border-dashed border-stage-line"
                       style={{
                         left: `${(development.end / scale) * 100}%`,
                         width: `${((production.end - development.end) / scale) * 100}%`,
@@ -81,11 +88,11 @@ export default function Timeline({ stages, plan, estimate, onSelectStage }) {
                       <Bar key={phase.key} phase={phase} span={schedule[index][phase.key]} scale={scale} />
                     ))}
                     <span
-                      className="absolute top-1/2 z-10 size-3.5 -translate-1/2 rotate-45 border-2 border-navy bg-white transition-[left] duration-500 ease-out"
+                      className="absolute top-1/2 z-10 size-3.5 -translate-1/2 rotate-45 border-2 border-white bg-ink dark:border-[#04201c] dark:bg-white transition-[left] duration-500 ease-out"
                       style={{ left: `${(development.end / scale) * 100}%` }}
                     />
                   </span>
-                  <span aria-hidden className="pl-3 text-sm text-navy-muted max-lg:hidden">
+                  <span aria-hidden className="pl-3 text-sm text-stage-muted max-lg:hidden">
                     Live day {live}
                   </span>
                 </button>
@@ -95,7 +102,7 @@ export default function Timeline({ stages, plan, estimate, onSelectStage }) {
         </ol>
       </div>
 
-      <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[0.9375rem] text-navy-muted">
+      <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[0.9375rem] text-stage-muted">
         {PHASES.map(({ key, label, icon: Icon, fill }, index) => (
           <li key={key} className="flex items-center gap-2">
             <span className={`grid size-6 place-items-center rounded ${fill}`}>
@@ -104,7 +111,7 @@ export default function Timeline({ stages, plan, estimate, onSelectStage }) {
             {label}
             {index === 0 && (
               <span className="ml-4 flex items-center gap-2.5">
-                <span aria-hidden className="ml-1 size-3 rotate-45 bg-white" />
+                <span aria-hidden className="ml-1 size-3 rotate-45 bg-ink dark:bg-white" />
                 Delivered to test
               </span>
             )}

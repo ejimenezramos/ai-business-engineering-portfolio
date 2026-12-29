@@ -1,4 +1,5 @@
-const RANGE = /^~?\s*(\d+(?:\.\d+)?)(?:\s*(?:-|–|—|to|a)\s*(\d+(?:\.\d+)?))?\s*(?:person[- ])?(hour|day|week|month|hora|día|semana|mes)(?:e?s)?$/i
+const RANGE =
+  /^~?\s*(\d+(?:\.\d+)?)(?:\s*(?:-|–|—|to|a)\s*(\d+(?:\.\d+)?))?\s*(?:person[- ])?(hour|day|week|month|hora|día|semana|mes)(?:e?s)?$/i
 
 /**
  * Reads "3-5 days" (or "3-5 días") as numbers so it can be drawn. Returns null unless every

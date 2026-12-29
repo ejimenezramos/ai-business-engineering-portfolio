@@ -5,8 +5,12 @@ import { AnalysisError } from './analysisClient.js'
 
 export const OUTCOMES = {
   success: 'Successful analysis',
-  rate_limited: 'Usage limit reached',
-  ai_unavailable: 'Gemini not available',
+  ai_unavailable: 'Gemini overloaded',
+  ai_quota_exhausted: 'Gemini quota used up',
+  ai_rate_limited: 'Too many requests',
+  ai_timeout: 'Gemini too slow',
+  ai_blocked: 'Text blocked by Gemini',
+  ai_bad_response: 'Unusable answer',
   empty: 'Empty result',
 }
 
@@ -24,15 +28,16 @@ const wait = (ms, signal) =>
 
 export async function requestAnalysis(requirements, { signal } = {}) {
   await wait(3000, signal)
-  if (outcome === 'rate_limited') {
-    throw new AnalysisError('rate_limited', 'You have reached the analysis limit for now.', 20)
-  }
-  if (outcome === 'ai_unavailable') {
-    throw new AnalysisError('ai_unavailable', 'Gemini is not available right now. Try again in a moment.')
+  if (outcome !== 'success' && outcome !== 'empty') {
+    throw new AnalysisError(outcome, '', outcome === 'ai_rate_limited' ? 20 : null)
   }
   if (outcome === 'empty') {
     return {
-      report: { stages: [], estimation: { total: null, breakdown: [], assumptions: [], notes: [] }, risks: [] },
+      report: {
+        stages: [],
+        estimation: { total: null, breakdown: [], assumptions: [], notes: [] },
+        risks: [],
+      },
       plan: null,
     }
   }

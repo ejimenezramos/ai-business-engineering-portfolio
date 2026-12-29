@@ -32,6 +32,9 @@ class Settings:
         "gemini-3.5-flash",
     )
     gemini_timeout_seconds: int = 30
+    # Translation into English. MyMemory works without any of these.
+    deepl_api_key: str | None = field(default=None, repr=False)
+    mymemory_email: str | None = field(default=None, repr=False)
     max_requirements_chars: int = 8000
     rate_limit_requests: int = 5
     rate_limit_window_seconds: int = 600
@@ -48,6 +51,8 @@ class Settings:
             gemini_model=os.getenv("GEMINI_MODEL") or cls.gemini_model,
             gemini_backup_models=_csv("GEMINI_BACKUP_MODELS", cls.gemini_backup_models),
             gemini_timeout_seconds=_int("GEMINI_TIMEOUT_SECONDS", cls.gemini_timeout_seconds),
+            deepl_api_key=os.getenv("DEEPL_API_KEY") or None,
+            mymemory_email=os.getenv("MYMEMORY_EMAIL") or None,
             max_requirements_chars=_int("MAX_REQUIREMENTS_CHARS", cls.max_requirements_chars),
             rate_limit_requests=_int("RATE_LIMIT_REQUESTS", cls.rate_limit_requests),
             rate_limit_window_seconds=_int(
