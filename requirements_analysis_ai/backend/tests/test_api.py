@@ -201,8 +201,8 @@ def test_key_is_not_printed():
 @pytest.mark.parametrize(
     ("statuses", "error", "asked"),
     [
-        ([503, 200], None, ["main", "main"]),
-        ([503, 503, 200], None, ["main", "main", "backup"]),
+        ([200], None, ["main"]),
+        ([503, 200], None, ["main", "backup"]),
         ([429, 200], None, ["main", "backup"]),
         ([404, 200], None, ["main", "backup"]),
         ([429, 404], AIRateLimited, ["main", "backup"]),
@@ -210,7 +210,7 @@ def test_key_is_not_printed():
     ],
 )
 def test_requests_sent_to_gemini(monkeypatch, statuses, error, asked):
-    """Through the real SDK: API version with aliases, one retry and backup models."""
+    """Through the real SDK: API version with aliases, and backup models."""
     paths = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -227,7 +227,6 @@ def test_requests_sent_to_gemini(monkeypatch, statuses, error, asked):
         def log_message(self, *_): ...
 
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
-    monkeypatch.setattr(gemini_client.RETRIES, "initial_delay", 0.01)
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.server_port}")
@@ -236,3 +235,24 @@ def test_requests_sent_to_gemini(monkeypatch, statuses, error, asked):
             assert model.markdown_report(TEXT) == ("## Technical Tasks", asked[-1])
         server.shutdown()
     assert paths == [f"/v1beta/models/{name}:generateContent" for name in asked]
+
+
+def test_a_model_that_failed_waits_at_the_end_of_the_queue(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(gemini_client.time, "monotonic", lambda: now[0])
+    model = GeminiRequirementsModel("test-key", ("main", "backup"), 5)
+    asked = []
+
+    def ask(name, *_):
+        asked.append(name)
+        if name == "main" and now[0] == 1000:
+            raise AIUnavailable()
+        return "ok"
+
+    monkeypatch.setattr(model, "_ask", ask)
+    model.markdown_report(TEXT)
+    now[0] += 60
+    model.markdown_report(TEXT)
+    now[0] += gemini_client.COOLDOWN_SECONDS
+    model.markdown_report(TEXT)
+    assert asked == ["main", "backup", "backup", "main"]

@@ -1,6 +1,7 @@
 """Google Gemini integration. The only module that knows about the SDK."""
 
 import logging
+import time
 
 from google import genai
 from google.genai import errors, types
@@ -26,10 +27,9 @@ MAX_OUTPUT_TOKENS = 16_384
 # "-latest" model aliases answer 404 in v1, which is the default of the SDK.
 API_VERSION = "v1beta"
 
-# One quick second chance when the model is overloaded; then the next model.
-RETRIES = types.HttpRetryOptions(
-    attempts=2, initial_delay=1, max_delay=2, http_status_codes=[500, 502, 503]
-)
+# After a failure a model goes to the end of the queue for this long, so that
+# the next visitors do not wait for it again.
+COOLDOWN_SECONDS = 300
 
 # The default level makes the user wait much longer for a similar analysis.
 THINKING = types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
@@ -41,13 +41,13 @@ MODEL_ERRORS = (AIRateLimited, AITimeout, AIUnavailable)
 class GeminiRequirementsModel:
     def __init__(self, api_key: str | None, models: tuple[str, ...], timeout_seconds: int):
         self._models = models
+        self._failed_at: dict[str, float] = {}
         self._client = (
             genai.Client(
                 api_key=api_key,
                 http_options=types.HttpOptions(
                     api_version=API_VERSION,
                     timeout=timeout_seconds * 1000,
-                    retry_options=RETRIES,
                 ),
             )
             if api_key
@@ -70,15 +70,21 @@ class GeminiRequirementsModel:
     def markdown_report(self, requirements: str) -> tuple[str, str]:
         return self._generate(build(MARKDOWN_PROMPT, requirements))
 
+    def _queue(self) -> list[str]:
+        """Models in their order, with the ones that failed recently at the end."""
+        recent = time.monotonic() - COOLDOWN_SECONDS
+        return sorted(self._models, key=lambda m: self._failed_at.get(m, recent) > recent)
+
     def _generate(self, prompt: str, **config) -> tuple[str, str]:
         """Ask each model in order until one answers. Raises the first model's error."""
         if self._client is None:
             raise AINotConfigured()
         first_error = None
-        for model in self._models:
+        for model in self._queue():
             try:
                 return self._ask(model, prompt, config), model
             except MODEL_ERRORS as error:
+                self._failed_at[model] = time.monotonic()
                 first_error = first_error or error
         raise first_error
 

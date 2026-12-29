@@ -25,7 +25,7 @@ class Settings:
     gemini_model: str = "gemini-flash-latest"
     # Tried in order when the main model is overloaded, too slow or withdrawn.
     gemini_backup_models: tuple[str, ...] = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
-    gemini_timeout_seconds: int = 45
+    gemini_timeout_seconds: int = 30
     max_requirements_chars: int = 8000
     rate_limit_requests: int = 5
     rate_limit_window_seconds: int = 600
