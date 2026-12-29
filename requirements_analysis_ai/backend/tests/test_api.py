@@ -1,0 +1,179 @@
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from google.genai import errors
+
+from analyzer.ai.gemini_client import GeminiRequirementsModel
+from analyzer.api.limits import UsageLimiter
+from analyzer.config import Settings
+from analyzer.domain.errors import (
+    AINotConfigured,
+    AIRateLimited,
+    AITimeout,
+    AIUnavailable,
+    ClientRateLimited,
+    DailyLimitReached,
+    ServerBusy,
+)
+from analyzer.main import create_app
+
+URL = "/api/v1/analyses"
+TEXT = "Users must be able to submit incidents and follow their status."
+REPORT = {
+    "tasks": [{"area": "API", "tasks": ["Build endpoint"]}],
+    "estimation": {
+        "total": "1 week",
+        "breakdown": [{"item": "API", "effort": "3-5 days"}],
+        "assumptions": ["One developer"],
+        "notes": [],
+    },
+    "risks": [{"kind": "ambiguity", "topic": "Status", "detail": "Which statuses exist?"}],
+}
+
+
+class FakeModel:
+    def __init__(self, structured=None, markdown="", error=None):
+        self.structured = structured if structured is not None else json.dumps(REPORT)
+        self.markdown, self.error, self.received = markdown, error, []
+
+    def structured_report(self, requirements):
+        self.received.append(requirements)
+        if self.error:
+            raise self.error
+        return self.structured
+
+    def markdown_report(self, requirements):
+        return self.markdown
+
+
+def client(model=None, **settings):
+    app = create_app(Settings(**settings), model or FakeModel())
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_returns_validated_report():
+    model = FakeModel()
+    response = client(model).post(URL, json={"requirements": f"  {TEXT}\n"})
+    assert response.status_code == 200
+    assert response.json()["report"] == REPORT
+    assert model.received == [TEXT]
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+
+
+def test_falls_back_to_markdown_when_json_is_invalid():
+    model = FakeModel(structured='{"tasks": 1}', markdown="## Technical Tasks\n- Do it\n")
+    response = client(model).post(URL, json={"requirements": TEXT})
+    assert response.json()["report"]["tasks"] == [{"area": None, "tasks": ["Do it"]}]
+
+
+def test_unusable_answer_is_an_error():
+    response = client(FakeModel(structured="nope", markdown="nope")).post(
+        URL, json={"requirements": TEXT}
+    )
+    assert (response.status_code, response.json()["error"]["code"]) == (502, "ai_bad_response")
+
+
+@pytest.mark.parametrize("value", ["", "   \n ", "short", "1234567890 !!", None, 5])
+def test_rejects_invalid_input_without_calling_the_model(value):
+    model = FakeModel()
+    response = client(model).post(URL, json={"requirements": value})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "invalid_requirements"
+    assert model.received == []
+
+
+def test_rejects_long_and_oversized_input():
+    api = client(max_requirements_chars=100)
+    assert api.post(URL, json={"requirements": "a " * 200}).json()["error"]["code"] == (
+        "requirements_too_long"
+    )
+    assert api.post(URL, json={"requirements": "a" * 300_000}).status_code == 413
+    assert api.post(URL, content=iter([b"{}"])).status_code == 411
+
+
+def test_client_limit_sends_retry_after_and_ignores_untrusted_header():
+    api = client(rate_limit_requests=1)
+    assert api.post(URL, json={"requirements": TEXT}).status_code == 200
+    blocked = api.post(URL, json={"requirements": TEXT}, headers={"x-real-ip": "9.9.9.9"})
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "rate_limited"
+    assert 0 < int(blocked.headers["retry-after"]) <= 600
+
+
+def test_trusted_header_separates_clients():
+    api = client(rate_limit_requests=1, trusted_ip_header="x-real-ip")
+    for ip in ("1.1.1.1", "2.2.2.2"):
+        assert api.post(URL, json={"requirements": TEXT}, headers={"x-real-ip": ip}).is_success
+
+
+def test_limiter_window_daily_cap_and_concurrency():
+    now = [0.0]
+    limiter = UsageLimiter(
+        Settings(
+            rate_limit_requests=2,
+            rate_limit_window_seconds=10,
+            daily_analysis_limit=3,
+            max_concurrent_analyses=1,
+        ),
+        clock=lambda: now[0],
+    )
+
+    def use(name):
+        with limiter.analysis_slot(name):
+            pass
+
+    use("a"), use("a")
+    with pytest.raises(ClientRateLimited):
+        use("a")
+    now[0] = 10
+    use("a")
+    with pytest.raises(DailyLimitReached):
+        use("b")
+    now[0] = 86_411
+    with limiter.analysis_slot("a"), pytest.raises(ServerBusy):
+        use("b")
+    use("b")
+
+
+def test_unexpected_errors_reveal_nothing():
+    response = client(FakeModel(error=RuntimeError("secret-key-123"))).post(
+        URL, json={"requirements": TEXT}
+    )
+    assert response.status_code == 500
+    assert "secret" not in response.text
+
+
+def test_missing_key():
+    api = TestClient(create_app(Settings()))
+    assert api.get("/api/v1/health").json() == {"status": "ok", "ai_configured": False}
+    response = api.post(URL, json={"requirements": TEXT})
+    assert (response.status_code, response.json()["error"]["code"]) == (503, "ai_not_configured")
+
+
+@pytest.mark.parametrize(
+    ("raised", "expected"),
+    [
+        (errors.APIError(429, {"error": {"message": "quota"}}), AIRateLimited),
+        (errors.APIError(403, {"error": {"message": "denied"}}), AINotConfigured),
+        (errors.APIError(400, {"error": {"message": "API key not valid."}}), AINotConfigured),
+        (errors.APIError(504, {"error": {"message": "deadline"}}), AITimeout),
+        (errors.APIError(503, {"error": {"message": "overloaded"}}), AIUnavailable),
+        (httpx.ReadTimeout("slow"), AITimeout),
+        (httpx.ConnectError("down"), AIUnavailable),
+    ],
+)
+def test_gemini_failures_are_translated(monkeypatch, raised, expected):
+    model = GeminiRequirementsModel("test-key", "gemini-flash-latest", 5)
+
+    def fail(**_):
+        raise raised
+
+    monkeypatch.setattr(model._client.models, "generate_content", fail)
+    with pytest.raises(expected):
+        model.structured_report(TEXT)
+
+
+def test_key_is_not_printed():
+    assert "abc" not in repr(Settings(gemini_api_key="abc"))

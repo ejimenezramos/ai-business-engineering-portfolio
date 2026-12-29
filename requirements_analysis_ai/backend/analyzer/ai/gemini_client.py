@@ -1,0 +1,66 @@
+"""Google Gemini integration. The only module that knows about the SDK."""
+
+import logging
+
+from google import genai
+from google.genai import errors, types
+
+from ..domain.errors import AIBadResponse, AINotConfigured, AIRateLimited, AITimeout, AIUnavailable
+from ..domain.models import AnalysisReport
+from .prompts import MARKDOWN_PROMPT, STRUCTURED_PROMPT, build
+
+logger = logging.getLogger(__name__)
+
+# Upper bound on what a single call can cost.
+MAX_OUTPUT_TOKENS = 16_384
+
+
+class GeminiRequirementsModel:
+    def __init__(self, api_key: str | None, model: str, timeout_seconds: int):
+        self._model = model
+        self._client = (
+            genai.Client(
+                api_key=api_key,
+                http_options=types.HttpOptions(timeout=timeout_seconds * 1000),
+            )
+            if api_key
+            else None
+        )
+
+    def structured_report(self, requirements: str) -> str:
+        return self._generate(
+            build(STRUCTURED_PROMPT, requirements),
+            response_mime_type="application/json",
+            response_schema=AnalysisReport,
+        )
+
+    def markdown_report(self, requirements: str) -> str:
+        return self._generate(build(MARKDOWN_PROMPT, requirements))
+
+    def _generate(self, prompt: str, **config) -> str:
+        if self._client is None:
+            raise AINotConfigured()
+        try:
+            response = self._client.models.generate_content(
+                model=self._model,
+                contents=prompt,
+                config=types.GenerateContentConfig(max_output_tokens=MAX_OUTPUT_TOKENS, **config),
+            )
+        except errors.APIError as error:
+            # Status only: the full error can echo the request.
+            logger.warning("Gemini error %s %s", error.code, error.status)
+            if error.code == 429:
+                raise AIRateLimited() from None
+            if error.code in (408, 504):
+                raise AITimeout() from None
+            if error.code in (401, 403) or "API key" in (error.message or ""):
+                raise AINotConfigured() from None
+            raise AIUnavailable() from None
+        except Exception as error:  # network failures, whose types vary by transport
+            logger.warning("Gemini call failed: %s", type(error).__name__)
+            if "timeout" in type(error).__name__.lower():
+                raise AITimeout() from None
+            raise AIUnavailable() from None
+        if not response.text:
+            raise AIBadResponse()
+        return response.text

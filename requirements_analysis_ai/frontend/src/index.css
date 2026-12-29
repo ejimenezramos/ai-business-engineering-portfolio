@@ -1,0 +1,120 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/red-hat-display/index.css';
+@import '@fontsource-variable/red-hat-text/index.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Colour tokens. Components use the names, never raw values. */
+:root {
+  color-scheme: light;
+  --navy: #0f2747;
+  --navy-line: #36527a;
+  --navy-muted: #b9c8dd;
+  --canvas: #f3f6f9;
+  --surface: #ffffff;
+  --sunken: #e8edf3;
+  --ink: #12233a;
+  --muted: #4a5b72;
+  --line: #ccd6e1;
+  --control: #74859b;
+  --accent: #1556d6;
+  --accent-soft: #e4ecfc;
+  --on-accent: #ffffff;
+  --risk: #a2371a;
+  --risk-soft: #fbe9e3;
+  --ambiguity: #755000;
+  --ambiguity-soft: #faf0da;
+  --missing: #1d5a6b;
+  --missing-soft: #e0f0f4;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --navy: #0a1626;
+  --navy-line: #35496a;
+  --navy-muted: #a9b9cf;
+  --canvas: #101d2f;
+  --surface: #17273d;
+  --sunken: #1e314b;
+  --ink: #e9eff7;
+  --muted: #a9b9cc;
+  --line: #2e435f;
+  --control: #7e92ab;
+  --accent: #86b3ff;
+  --accent-soft: #1f3a63;
+  --on-accent: #0a1626;
+  --risk: #ffab91;
+  --risk-soft: #46281f;
+  --ambiguity: #f2c66d;
+  --ambiguity-soft: #40331a;
+  --missing: #8fd3e6;
+  --missing-soft: #17404c;
+}
+
+@theme inline {
+  --font-display: 'Red Hat Display Variable', system-ui, sans-serif;
+  --font-sans: 'Red Hat Text Variable', system-ui, sans-serif;
+  --color-navy: var(--navy);
+  --color-navy-line: var(--navy-line);
+  --color-navy-muted: var(--navy-muted);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-risk: var(--risk);
+  --color-risk-soft: var(--risk-soft);
+  --color-ambiguity: var(--ambiguity);
+  --color-ambiguity-soft: var(--ambiguity-soft);
+  --color-missing: var(--missing);
+  --color-missing-soft: var(--missing-soft);
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-balance;
+  }
+  button:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .on-navy :focus-visible {
+    outline-color: #9cc2ff;
+  }
+  /* Headings that receive focus from script, to move screen readers there. */
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(350%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
