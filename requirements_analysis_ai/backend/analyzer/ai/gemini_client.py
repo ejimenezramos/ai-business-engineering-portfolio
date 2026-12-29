@@ -29,7 +29,7 @@ API_VERSION = "v1beta"
 
 # After a failure a model goes to the end of the queue for this long, so that
 # the next visitors do not wait for it again.
-COOLDOWN_SECONDS = 300
+COOLDOWN_SECONDS = 900
 
 # The default level makes the user wait much longer for a similar analysis.
 THINKING = types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
