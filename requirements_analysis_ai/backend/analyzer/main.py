@@ -51,7 +51,9 @@ def create_app(settings: Settings | None = None, model: RequirementsModel | None
     app.state.service = AnalysisService(
         model
         or GeminiRequirementsModel(
-            settings.gemini_api_key, settings.gemini_model, settings.gemini_timeout_seconds
+            settings.gemini_api_key,
+            (settings.gemini_model, *settings.gemini_backup_models),
+            settings.gemini_timeout_seconds,
         )
     )
 

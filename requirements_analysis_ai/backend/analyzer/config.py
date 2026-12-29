@@ -11,8 +11,11 @@ def _int(name: str, default: int) -> int:
     return value
 
 
-def _csv(name: str) -> tuple[str, ...]:
-    return tuple(v.strip() for v in os.getenv(name, "").split(",") if v.strip())
+def _csv(name: str, default: tuple[str, ...] = ()) -> tuple[str, ...]:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return tuple(v.strip() for v in value.split(",") if v.strip())
 
 
 @dataclass(frozen=True)
@@ -20,7 +23,9 @@ class Settings:
     # repr=False keeps the key out of logs and tracebacks.
     gemini_api_key: str | None = field(default=None, repr=False)
     gemini_model: str = "gemini-flash-latest"
-    gemini_timeout_seconds: int = 90
+    # Tried in order when the main model is overloaded, too slow or withdrawn.
+    gemini_backup_models: tuple[str, ...] = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
+    gemini_timeout_seconds: int = 45
     max_requirements_chars: int = 8000
     rate_limit_requests: int = 5
     rate_limit_window_seconds: int = 600
@@ -35,6 +40,7 @@ class Settings:
         return cls(
             gemini_api_key=os.getenv("GEMINI_API_KEY") or None,
             gemini_model=os.getenv("GEMINI_MODEL") or cls.gemini_model,
+            gemini_backup_models=_csv("GEMINI_BACKUP_MODELS", cls.gemini_backup_models),
             gemini_timeout_seconds=_int("GEMINI_TIMEOUT_SECONDS", cls.gemini_timeout_seconds),
             max_requirements_chars=_int("MAX_REQUIREMENTS_CHARS", cls.max_requirements_chars),
             rate_limit_requests=_int("RATE_LIMIT_REQUESTS", cls.rate_limit_requests),

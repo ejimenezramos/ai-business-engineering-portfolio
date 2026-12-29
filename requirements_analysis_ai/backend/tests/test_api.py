@@ -1,4 +1,5 @@
 import json
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 
@@ -7,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from google.genai import errors
 
+from analyzer.ai import gemini_client
 from analyzer.ai.gemini_client import GeminiRequirementsModel
 from analyzer.api.limits import UsageLimiter
 from analyzer.config import Settings
@@ -45,7 +47,7 @@ class FakeGemini(GeminiRequirementsModel):
     """The real client with only the network call replaced."""
 
     def __init__(self, structured=None, markdown="", error=None):
-        super().__init__(None, "test-model", 5)
+        super().__init__(None, ("test-model",), 5)
         self.structured = structured if structured is not None else json.dumps(GEMINI_JSON)
         self.markdown, self.error, self.prompts = markdown, error, []
 
@@ -53,7 +55,7 @@ class FakeGemini(GeminiRequirementsModel):
         self.prompts.append(prompt)
         if self.error:
             raise self.error
-        return self.structured if config else self.markdown
+        return (self.structured if config else self.markdown), "test-model"
 
 
 def client(model=None, **settings):
@@ -71,6 +73,7 @@ def test_returns_validated_report():
     assert stage["uat_focus"] == "Send an incident"
     assert body["report"]["risks"] == GEMINI_JSON["risks"]
     assert body["report"]["estimation"]["assumptions"] == ["One developer"]
+    assert body["model"] == "test-model"
     assert body["plan"]["duration"] == {"min": 2, "max": 3.5}
     assert f"<business_requirements>\n{TEXT}\n</business_requirements>" in model.prompts[0]
     assert "default-src 'self'" in response.headers["content-security-policy"]
@@ -181,7 +184,7 @@ def test_missing_key():
     ],
 )
 def test_gemini_failures_are_translated(monkeypatch, raised, expected):
-    model = GeminiRequirementsModel("test-key", "gemini-flash-latest", 5)
+    model = GeminiRequirementsModel("test-key", ("main",), 5)
 
     def fail(**_):
         raise raised
@@ -195,22 +198,41 @@ def test_key_is_not_printed():
     assert "abc" not in repr(Settings(gemini_api_key="abc"))
 
 
-def test_calls_the_api_version_that_has_model_aliases():
+@pytest.mark.parametrize(
+    ("statuses", "error", "asked"),
+    [
+        ([503, 200], None, ["main", "main"]),
+        ([503, 503, 200], None, ["main", "main", "backup"]),
+        ([429, 200], None, ["main", "backup"]),
+        ([404, 200], None, ["main", "backup"]),
+        ([429, 404], AIRateLimited, ["main", "backup"]),
+        ([403, 200], AINotConfigured, ["main"]),
+    ],
+)
+def test_requests_sent_to_gemini(monkeypatch, statuses, error, asked):
+    """Through the real SDK: API version with aliases, one retry and backup models."""
     paths = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             paths.append(self.path)
-            self.send_response(404)
+            self.rfile.read(int(self.headers["content-length"]))
+            text = {"text": "## Technical Tasks"}
+            body = json.dumps({"candidates": [{"content": {"parts": [text]}}]}).encode()
+            self.send_response(statuses[len(paths) - 1])
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
+            self.wfile.write(body)
 
         def log_message(self, *_): ...
 
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setattr(gemini_client.RETRIES, "initial_delay", 0.01)
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
         Thread(target=server.serve_forever, daemon=True).start()
-        model = GeminiRequirementsModel("test-key", "gemini-flash-latest", 5)
-        model._client._api_client._http_options.base_url = f"http://127.0.0.1:{server.server_port}"
-        with pytest.raises(AIUnavailable):
-            model.markdown_report(TEXT)
+        monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.server_port}")
+        model = GeminiRequirementsModel("test-key", ("main", "backup"), 5)
+        with pytest.raises(error) if error else nullcontext():
+            assert model.markdown_report(TEXT) == ("## Technical Tasks", asked[-1])
         server.shutdown()
-    assert paths == ["/v1beta/models/gemini-flash-latest:generateContent"]
+    assert paths == [f"/v1beta/models/{name}:generateContent" for name in asked]

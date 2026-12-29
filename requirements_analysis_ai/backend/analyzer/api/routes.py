@@ -27,7 +27,6 @@ class AnalysisRequest(BaseModel):
 
 
 class AnalysisResponse(Analysis):
-    model: str
     generated_at: datetime
 
 
@@ -51,6 +50,6 @@ def create_analysis(body: AnalysisRequest, request: Request) -> AnalysisResponse
     return AnalysisResponse(
         report=analysis.report,
         plan=analysis.plan,
-        model=state.settings.gemini_model,
+        model=analysis.model,
         generated_at=datetime.now(UTC),
     )

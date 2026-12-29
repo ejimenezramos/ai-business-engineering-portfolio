@@ -13,15 +13,17 @@ from .models import AnalysisReport
 class RequirementsModel(Protocol):
     """What the service needs from an AI provider."""
 
-    def structured_report(self, requirements: str) -> AnalysisReport: ...
+    # Both return the answer and the name of the model that gave it.
+    def structured_report(self, requirements: str) -> tuple[AnalysisReport, str]: ...
 
-    def markdown_report(self, requirements: str) -> str: ...
+    def markdown_report(self, requirements: str) -> tuple[str, str]: ...
 
 
 class Analysis(BaseModel):
     report: AnalysisReport
     # None when the report has no figures for every task and stage.
     plan: DeliveryPlan | None
+    model: str
 
 
 class AnalysisService:
@@ -30,10 +32,11 @@ class AnalysisService:
 
     def analyze(self, requirements: str) -> Analysis:
         try:
-            report = self._model.structured_report(requirements)
+            report, model = self._model.structured_report(requirements)
         except InvalidStructuredReport:
             # Second and last attempt, with the original Markdown prompt.
-            report = parse_markdown_report(self._model.markdown_report(requirements))
+            text, model = self._model.markdown_report(requirements)
+            report = parse_markdown_report(text)
             if report is None:
                 raise AIBadResponse() from None
-        return Analysis(report=report, plan=build_plan(report.stages))
+        return Analysis(report=report, plan=build_plan(report.stages), model=model)

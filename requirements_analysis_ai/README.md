@@ -89,7 +89,8 @@ requirements_analysis_ai/
 | Decision | Reason |
 | --- | --- |
 | `google-genai` replaces `google-generativeai` | It is Google's current SDK; the previous one is no longer developed. The original Streamlit version still uses the old one. |
-| Same model, `gemini-flash-latest` | Keeps the current behaviour. It is an alias that Google moves to new releases; set `GEMINI_MODEL` to pin a version. |
+| Same model, `gemini-flash-latest`, with backups | It is an alias that Google moves to new releases. The newest one is often overloaded, so the service tries `gemini-3.6-flash` and `gemini-3.5-flash-lite` when it does not answer. The report says which model was used. |
+| Low thinking level | The default level made the user wait over a minute. |
 | JSON output with a schema | The interface no longer depends on reading free text. The schema keeps what the Markdown prompt already returned and adds days per task, UAT and release. |
 | Fallback to the original prompt | If the JSON is not valid, the service repeats the request with the original Markdown prompt and reads it with the original `split_analysis_sections`. Tests compare both with `ai_service.py`. |
 | Dates are calculated, not generated | Language models are unreliable at arithmetic. Gemini gives efforts and the code places them on the calendar. |
@@ -139,8 +140,9 @@ Only the backend reads these variables. The Gemini key never reaches the browser
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | none | Required to analyze |
-| `GEMINI_MODEL` | `gemini-flash-latest` | Gemini model |
-| `GEMINI_TIMEOUT_SECONDS` | `90` | Maximum wait for each Gemini call |
+| `GEMINI_MODEL` | `gemini-flash-latest` | Main model |
+| `GEMINI_BACKUP_MODELS` | `gemini-3.6-flash,gemini-3.5-flash-lite` | Models to try, in order, when the main one does not answer |
+| `GEMINI_TIMEOUT_SECONDS` | `45` | Maximum wait for each model |
 | `MAX_REQUIREMENTS_CHARS` | `8000` | Maximum input length. Change it in `frontend/src/utils/validate.js` too |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | `5` / `600` | Analyses per visitor in each window |
 | `DAILY_ANALYSIS_LIMIT` | `100` | Analyses per day for the whole app |

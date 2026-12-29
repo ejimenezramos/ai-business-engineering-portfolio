@@ -34,7 +34,7 @@ function ActionButton({ icon: Icon, children, onClick }) {
 }
 
 export default function ResultsScreen({ analysis, announce }) {
-  const { report, plan, requirements } = analysis
+  const { report, plan, requirements, model } = analysis
   const [selected, setSelected] = useState('tasks')
   const [copied, setCopied] = useState(false)
   const tabRefs = useRef({})
@@ -167,6 +167,7 @@ export default function ResultsScreen({ analysis, announce }) {
               Requirements analyzed
             </summary>
             <p className="mt-2 whitespace-pre-line text-muted wrap-anywhere">{requirements}</p>
+            {model && <p className="mt-3 text-muted">Answered by {model}.</p>}
           </details>
           <div className="flex flex-wrap gap-3">
             <ActionButton icon={copied ? Check : Copy} onClick={copy}>
