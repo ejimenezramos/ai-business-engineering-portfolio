@@ -6,9 +6,10 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-prac
 const VIEWPORTS = { desktop: [1440, 900], tablet: [820, 1100], mobile: [390, 844], reflow: [320, 640] }
 
 async function check(page) {
-  // Entrance animations change the contrast while they run.
+  // Entrance animations change the contrast while they run. Some are cancelled
+  // when their element goes away, which is fine.
   await page.evaluate(() =>
-    Promise.all(
+    Promise.allSettled(
       document
         .getAnimations()
         .filter((a) => a.effect.getTiming().iterations === 1)
