@@ -23,6 +23,9 @@ logger = logging.getLogger(__name__)
 # Upper bound on what a single call can cost.
 MAX_OUTPUT_TOKENS = 16_384
 
+# "-latest" model aliases answer 404 in v1, which is the default of the SDK.
+API_VERSION = "v1beta"
+
 
 class GeminiRequirementsModel:
     def __init__(self, api_key: str | None, model: str, timeout_seconds: int):
@@ -30,7 +33,9 @@ class GeminiRequirementsModel:
         self._client = (
             genai.Client(
                 api_key=api_key,
-                http_options=types.HttpOptions(timeout=timeout_seconds * 1000),
+                http_options=types.HttpOptions(
+                    api_version=API_VERSION, timeout=timeout_seconds * 1000
+                ),
             )
             if api_key
             else None

@@ -1,4 +1,6 @@
 import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
 
 import httpx
 import pytest
@@ -191,3 +193,24 @@ def test_gemini_failures_are_translated(monkeypatch, raised, expected):
 
 def test_key_is_not_printed():
     assert "abc" not in repr(Settings(gemini_api_key="abc"))
+
+
+def test_calls_the_api_version_that_has_model_aliases():
+    paths = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            paths.append(self.path)
+            self.send_response(404)
+            self.end_headers()
+
+        def log_message(self, *_): ...
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        model = GeminiRequirementsModel("test-key", "gemini-flash-latest", 5)
+        model._client._api_client._http_options.base_url = f"http://127.0.0.1:{server.server_port}"
+        with pytest.raises(AIUnavailable):
+            model.markdown_report(TEXT)
+        server.shutdown()
+    assert paths == ["/v1beta/models/gemini-flash-latest:generateContent"]
