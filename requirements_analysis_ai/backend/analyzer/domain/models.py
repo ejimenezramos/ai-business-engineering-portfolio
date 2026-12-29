@@ -1,40 +1,57 @@
-"""Structured form of the three result blocks.
+"""Report model: what the rest of the application works with.
 
-The shape mirrors what the original Markdown prompt already returned: tasks
-grouped by area, a total with an optional breakdown and assumptions, and risks
-with a topic and a detail. Field descriptions are sent to Gemini in the schema.
+The AI layer has its own schema (ai/schema.py) and converts to this one. Every
+figure is optional, because the Markdown fallback has no figures per task and
+none may be made up.
 """
 
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
-class TaskArea(BaseModel):
-    area: str | None = Field(
-        default=None, description="Functional or technical area that groups the tasks"
-    )
-    tasks: list[str] = Field(description="Concrete technical tasks, one per entry")
+class DayRange(BaseModel):
+    """Rough effort in working days (one developer, full time)."""
+
+    min: float = Field(ge=0)
+    max: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "DayRange":
+        if self.min > self.max:
+            self.min, self.max = self.max, self.min
+        return self
+
+    def __add__(self, other: "DayRange") -> "DayRange":
+        return DayRange(min=self.min + other.min, max=self.max + other.max)
+
+
+class Task(BaseModel):
+    description: str
+    effort: DayRange | None = None
+
+
+class Stage(BaseModel):
+    """A group of changes that is built, tested and released together."""
+
+    name: str | None = None
+    tasks: list[Task]
+    uat: DayRange | None = None
+    uat_focus: str | None = None
+    production: DayRange | None = None
 
 
 class EffortItem(BaseModel):
-    item: str = Field(description="Part of the work being estimated")
-    effort: str = Field(description="Rough effort with its unit, e.g. '3-5 days'")
+    item: str
+    effort: str
 
 
 class Estimation(BaseModel):
-    total: str | None = Field(
-        default=None, description="Rough total in days or weeks, short, e.g. '3 to 5 weeks'"
-    )
-    breakdown: list[EffortItem] = Field(
-        default_factory=list, description="Rough effort per part of the work, when it can be given"
-    )
-    assumptions: list[str] = Field(
-        default_factory=list, description="Assumptions the estimation depends on"
-    )
-    notes: list[str] = Field(
-        default_factory=list, description="Any other remark that qualifies the estimation"
-    )
+    # `total` and `breakdown` are free text and only come from the Markdown fallback.
+    total: str | None = None
+    breakdown: list[EffortItem] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
 
 
 class RiskKind(StrEnum):
@@ -44,18 +61,12 @@ class RiskKind(StrEnum):
 
 
 class Risk(BaseModel):
-    kind: RiskKind | None = Field(
-        default=None,
-        description=(
-            "risk: something that may go wrong. ambiguity: stated but unclear. "
-            "missing_information: not stated in the requirements"
-        ),
-    )
-    topic: str | None = Field(default=None, description="Short name of the point")
-    detail: str = Field(description="Explanation, including the questions to clarify")
+    kind: RiskKind | None = None
+    topic: str | None = None
+    detail: str
 
 
 class AnalysisReport(BaseModel):
-    tasks: list[TaskArea]
+    stages: list[Stage]
     estimation: Estimation
     risks: list[Risk]

@@ -4,10 +4,19 @@ import logging
 
 from google import genai
 from google.genai import errors, types
+from pydantic import ValidationError
 
-from ..domain.errors import AIBadResponse, AINotConfigured, AIRateLimited, AITimeout, AIUnavailable
+from ..domain.errors import (
+    AIBadResponse,
+    AINotConfigured,
+    AIRateLimited,
+    AITimeout,
+    AIUnavailable,
+    InvalidStructuredReport,
+)
 from ..domain.models import AnalysisReport
 from .prompts import MARKDOWN_PROMPT, STRUCTURED_PROMPT, build
+from .schema import GeminiReport
 
 logger = logging.getLogger(__name__)
 
@@ -27,12 +36,18 @@ class GeminiRequirementsModel:
             else None
         )
 
-    def structured_report(self, requirements: str) -> str:
-        return self._generate(
+    def structured_report(self, requirements: str) -> AnalysisReport:
+        text = self._generate(
             build(STRUCTURED_PROMPT, requirements),
             response_mime_type="application/json",
-            response_schema=AnalysisReport,
+            response_schema=GeminiReport,
         )
+        try:
+            return GeminiReport.model_validate_json(text).to_report()
+        except ValidationError as error:
+            # Log field paths only: the content may be the user's own text.
+            logger.warning("Structured report rejected: %s", [e["loc"] for e in error.errors()])
+            raise InvalidStructuredReport() from None
 
     def markdown_report(self, requirements: str) -> str:
         return self._generate(build(MARKDOWN_PROMPT, requirements))

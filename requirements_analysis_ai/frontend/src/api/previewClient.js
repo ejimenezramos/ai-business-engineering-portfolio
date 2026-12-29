@@ -1,6 +1,6 @@
 // Used only by `npm run build:preview`. Stands in for the backend so the
 // interface can be reviewed; it never claims to analyze new text.
-import { SAMPLE_REPORT, SAMPLE_REQUIREMENTS } from '../data/sample.js'
+import { SAMPLE_ANALYSIS, SAMPLE_NOTE, SAMPLE_REQUIREMENTS } from '../data/sample.js'
 import { AnalysisError } from './analysisClient.js'
 
 export const OUTCOMES = {
@@ -32,14 +32,15 @@ export async function requestAnalysis(requirements, { signal } = {}) {
   }
   if (outcome === 'empty') {
     return {
-      report: { tasks: [], estimation: { total: null, breakdown: [], assumptions: [], notes: [] }, risks: [] },
+      report: { stages: [], estimation: { total: null, breakdown: [], assumptions: [], notes: [] }, risks: [] },
+      plan: null,
     }
   }
   if (requirements !== SAMPLE_REQUIREMENTS) {
     throw new AnalysisError(
       'preview_only',
-      'This preview has no backend, so it cannot analyze new text. Use the “Incident management” example to see a recorded result.',
+      'This preview has no backend, so it cannot analyze new text. Use the “Incident management” example to see one.',
     )
   }
-  return { report: SAMPLE_REPORT, isSample: true }
+  return { ...SAMPLE_ANALYSIS, sampleNote: SAMPLE_NOTE }
 }

@@ -12,6 +12,11 @@ export default defineConfig(({ mode }) => {
     define: { __PREVIEW__: JSON.stringify(preview) },
     build: { outDir: preview ? 'dist-preview' : 'dist' },
     server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
-    test: { environment: 'jsdom', globals: true, setupFiles: './src/test/setup.js' },
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      include: ['src/**/*.test.{js,jsx}'],
+      setupFiles: './src/test/setup.js',
+    },
   }
 })

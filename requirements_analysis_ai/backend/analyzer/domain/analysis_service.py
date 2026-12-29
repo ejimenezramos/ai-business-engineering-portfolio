@@ -1,38 +1,39 @@
-"""Business logic: turn requirements into a validated report."""
+"""Business logic: turn requirements into a validated report with its plan."""
 
-import logging
 from typing import Protocol
 
-from pydantic import ValidationError
+from pydantic import BaseModel
 
-from .errors import AIBadResponse
+from .delivery_plan import DeliveryPlan, build_plan
+from .errors import AIBadResponse, InvalidStructuredReport
 from .markdown_report import parse_markdown_report
 from .models import AnalysisReport
-
-logger = logging.getLogger(__name__)
 
 
 class RequirementsModel(Protocol):
     """What the service needs from an AI provider."""
 
-    def structured_report(self, requirements: str) -> str: ...
+    def structured_report(self, requirements: str) -> AnalysisReport: ...
 
     def markdown_report(self, requirements: str) -> str: ...
+
+
+class Analysis(BaseModel):
+    report: AnalysisReport
+    # None when the report has no figures for every task and stage.
+    plan: DeliveryPlan | None
 
 
 class AnalysisService:
     def __init__(self, model: RequirementsModel):
         self._model = model
 
-    def analyze(self, requirements: str) -> AnalysisReport:
+    def analyze(self, requirements: str) -> Analysis:
         try:
-            return AnalysisReport.model_validate_json(self._model.structured_report(requirements))
-        except ValidationError as error:
-            # Log field paths only: the content may be the user's own text.
-            logger.warning("Structured report rejected: %s", [e["loc"] for e in error.errors()])
-
-        # Second and last attempt, with the original Markdown prompt.
-        report = parse_markdown_report(self._model.markdown_report(requirements))
-        if report is None:
-            raise AIBadResponse()
-        return report
+            report = self._model.structured_report(requirements)
+        except InvalidStructuredReport:
+            # Second and last attempt, with the original Markdown prompt.
+            report = parse_markdown_report(self._model.markdown_report(requirements))
+            if report is None:
+                raise AIBadResponse() from None
+        return Analysis(report=report, plan=build_plan(report.stages))

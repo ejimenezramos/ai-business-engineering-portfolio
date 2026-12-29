@@ -26,6 +26,12 @@
   --ambiguity-soft: #faf0da;
   --missing: #1d5a6b;
   --missing-soft: #e0f0f4;
+  --build: #1f62e6;
+  --on-build: #ffffff;
+  --uat: #f5b02e;
+  --on-uat: #2b1d00;
+  --live: #0a7d57;
+  --on-live: #ffffff;
 }
 
 :root[data-theme='dark'] {
@@ -49,6 +55,22 @@
   --ambiguity-soft: #40331a;
   --missing: #8fd3e6;
   --missing-soft: #17404c;
+  --build: #6ea4ff;
+  --on-build: #0a1626;
+  --uat: #ffc04a;
+  --on-uat: #2b1d00;
+  --live: #42d8a4;
+  --on-live: #06281c;
+}
+
+/* Navy surfaces need the bright version of the phase colours in both themes. */
+.on-navy {
+  --build: #6ea4ff;
+  --on-build: #0a1626;
+  --uat: #ffc04a;
+  --on-uat: #2b1d00;
+  --live: #42d8a4;
+  --on-live: #06281c;
 }
 
 @theme inline {
@@ -73,6 +95,12 @@
   --color-ambiguity-soft: var(--ambiguity-soft);
   --color-missing: var(--missing);
   --color-missing-soft: var(--missing-soft);
+  --color-build: var(--build);
+  --color-on-build: var(--on-build);
+  --color-uat: var(--uat);
+  --color-on-uat: var(--on-uat);
+  --color-live: var(--live);
+  --color-on-live: var(--on-live);
 }
 
 @layer base {
@@ -94,18 +122,34 @@
   .on-navy :focus-visible {
     outline-color: #9cc2ff;
   }
+  .on-navy .on-surface :focus-visible {
+    outline-color: var(--accent);
+  }
   /* Headings that receive focus from script, to move screen readers there. */
   [tabindex='-1']:focus {
     outline: none;
   }
 }
 
-@keyframes scan {
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Loading: a light runs along the lanes. It stands for activity, not progress. */
+@keyframes sweep {
   from {
     transform: translateX(-100%);
   }
   to {
-    transform: translateX(350%);
+    transform: translateX(400%);
   }
 }
 

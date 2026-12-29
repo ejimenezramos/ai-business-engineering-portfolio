@@ -7,6 +7,7 @@ from pathlib import Path
 from types import ModuleType
 
 from analyzer.ai.prompts import MARKDOWN_PROMPT, build
+from analyzer.domain.delivery_plan import build_plan
 from analyzer.domain.markdown_report import parse_markdown_report, split_analysis_sections
 
 ORIGINAL = Path(__file__).parents[2] / "ai_service.py"
@@ -51,14 +52,17 @@ def test_markdown_prompt_matches_original(monkeypatch):
 
 def test_real_output_is_fully_preserved():
     report = parse_markdown_report(REAL_OUTPUT)
-    assert [len(a.tasks) for a in report.tasks] == [2, 2, 1, 4, 2, 3, 2]
-    assert report.tasks[2].area == "Data Modeling"
+    assert [len(s.tasks) for s in report.stages] == [2, 2, 1, 4, 2, 3, 2]
+    assert report.stages[2].name == "Data Modeling"
     assert report.estimation.total.startswith("3 to 5 weeks")
     assert [b.effort for b in report.estimation.breakdown][0] == "3–5 days"
     assert len(report.estimation.breakdown) == 5
     assert len(report.estimation.assumptions) == 3
     assert [r.topic for r in report.risks][0] == "Identity & Access Management"
     assert all(r.kind is None for r in report.risks)
+
+    # The Markdown format has no figures per task, so there is no plan either.
+    assert build_plan(report.stages) is None
 
     # Every word of every bullet is still somewhere in the structured report.
     kept = set(re.findall(r"\w+", report.model_dump_json()))
@@ -72,7 +76,8 @@ def test_flat_and_unusual_layouts():
         "## Estimation\nAbout 2 weeks\n- Depends on the team\n- Assumptions: one developer\n"
         "## Risks\n- No deadline given\n"
     )
-    assert report.tasks[0].area is None and report.tasks[0].tasks == ["One", "Two"]
+    assert report.stages[0].name is None
+    assert [t.description for t in report.stages[0].tasks] == ["One", "Two"]
     assert report.estimation.total == "About 2 weeks"
     assert report.estimation.notes == ["Depends on the team"]
     assert report.estimation.assumptions == ["one developer"]

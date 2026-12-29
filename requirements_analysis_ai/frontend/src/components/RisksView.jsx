@@ -1,67 +1,59 @@
-import { useState } from 'react'
 import { RISK_KINDS } from '../utils/riskKinds.js'
 import InlineText from './InlineText.jsx'
 
-function Kind({ kind }) {
-  const { label, icon: Icon, style } = RISK_KINDS[kind]
+function Point({ topic, detail }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-sm font-semibold ${style}`}>
-      <Icon aria-hidden size={16} />
-      {label}
-    </span>
+    <li className="rounded-xl border border-line bg-surface p-5">
+      {topic && <h4 className="mb-1.5 font-display text-lg leading-snug font-bold wrap-anywhere">{topic}</h4>}
+      <p className="wrap-anywhere">
+        <InlineText>{detail}</InlineText>
+      </p>
+    </li>
   )
 }
 
+/** One column per kind. Points that Gemini did not classify are listed apart. */
 export default function RisksView({ risks }) {
-  const [filter, setFilter] = useState('all')
   if (risks.length === 0) return <p className="text-muted">No risks identified.</p>
-
-  const kinds = Object.keys(RISK_KINDS).filter((kind) => risks.some((r) => r.kind === kind))
-  const visible = filter === 'all' ? risks : risks.filter((r) => r.kind === filter)
-  const options = [['all', 'All'], ...kinds.map((kind) => [kind, RISK_KINDS[kind].label])]
+  const groups = Object.entries(RISK_KINDS)
+    .map(([kind, meta]) => ({ ...meta, kind, points: risks.filter((r) => r.kind === kind) }))
+    .filter((group) => group.points.length > 0)
+  const unclassified = risks.filter((r) => !r.kind)
 
   return (
-    <>
-      {kinds.length > 1 && (
-        <fieldset className="mb-5 flex flex-wrap gap-2">
-          <legend className="sr-only">Show</legend>
-          {options.map(([value, label]) => (
-            <label
-              key={value}
-              className="flex min-h-10 cursor-pointer items-center rounded-md border border-control px-3 font-semibold hover:bg-sunken has-checked:border-accent has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
-            >
-              <input
-                type="radio"
-                name="risk-kind"
-                className="sr-only"
-                checked={filter === value}
-                onChange={() => setFilter(value)}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <ul className="border-t border-line">
-        {visible.map(({ kind, topic, detail }, index) => (
-          <li
-            key={index}
-            className="grid items-start gap-x-8 gap-y-2 border-b border-line py-5 lg:grid-cols-[minmax(0,1fr)_auto]"
-          >
-            <div className="max-w-[75ch] min-w-0 wrap-anywhere">
-              {topic && <h3 className="mb-1 text-lg font-bold">{topic}</h3>}
-              <p>
-                <InlineText>{detail}</InlineText>
-              </p>
-            </div>
-            {kind && (
-              <div className="order-first lg:order-last">
-                <Kind kind={kind} />
+    <div className="space-y-8">
+      {groups.length > 0 && (
+        <div className="grid items-start gap-5 lg:auto-cols-fr lg:grid-flow-col">
+          {groups.map(({ kind, title, hint, icon: Icon, style, points }) => (
+            <section key={kind} aria-labelledby={`risk-${kind}`}>
+              <div className={`mb-4 flex items-start gap-4 rounded-xl p-5 ${style}`}>
+                <Icon aria-hidden size={34} strokeWidth={1.8} className="shrink-0" />
+                <div>
+                  <h3 id={`risk-${kind}`} className="text-xl leading-tight font-extrabold">
+                    {title}
+                  </h3>
+                  <p className="mt-0.5">{hint}</p>
+                </div>
               </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </>
+              <ul className="space-y-3">
+                {points.map((point, index) => (
+                  <Point key={index} {...point} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+      {unclassified.length > 0 && (
+        <section>
+          <h3 className="mb-4 text-xl font-extrabold">Points to clarify</h3>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {unclassified.map((point, index) => (
+              <Point key={index} {...point} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   )
 }

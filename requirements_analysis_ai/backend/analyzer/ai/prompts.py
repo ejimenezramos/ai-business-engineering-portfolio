@@ -21,17 +21,21 @@ Business requirements:
 {requirements}
 """
 
-# Same role and same three deliverables. The layout instructions moved to the
-# JSON schema (domain/models.py).
+# Same role and same three deliverables. The layout moved to the JSON schema
+# (ai/schema.py), and the estimate now goes down to each task and each stage.
 STRUCTURED_PROMPT = """
 You are a senior software engineer and technical consultant.
 
 Analyze the following business requirements and return:
 
-1. tasks: concrete technical tasks, grouped by area
-2. estimation: a rough effort estimation (days or weeks), a breakdown when it
-   can reasonably be given, and the assumptions it depends on
-3. risks: potential risks, unclear points and missing information
+1. stages: the concrete technical tasks, grouped by area into stages that can
+   be built, accepted and released one after another, in delivery order. Use
+   between 2 and 8 stages.
+2. Rough effort in working days for each task (one experienced developer, full
+   time), for the user acceptance testing (UAT) of each stage and for its
+   promotion to production. Always give a range, and a wider one when the
+   requirements are unclear. Include the assumptions the estimates depend on.
+3. risks: potential risks, unclear points and missing information.
 
 Write in the language of the business requirements. Use plain text; backticks
 are allowed for identifiers. Do not add priorities, percentages or scores.

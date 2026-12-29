@@ -57,3 +57,7 @@ class ServerBusy(AnalysisError):
     code = "server_busy"
     status = 503
     message = "Several analyses are already running. Try again in a few seconds."
+
+
+class InvalidStructuredReport(Exception):
+    """The model answered, but not with the expected JSON. Triggers the fallback."""

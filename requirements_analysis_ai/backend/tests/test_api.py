@@ -21,55 +21,69 @@ from analyzer.main import create_app
 
 URL = "/api/v1/analyses"
 TEXT = "Users must be able to submit incidents and follow their status."
-REPORT = {
-    "tasks": [{"area": "API", "tasks": ["Build endpoint"]}],
-    "estimation": {
-        "total": "1 week",
-        "breakdown": [{"item": "API", "effort": "3-5 days"}],
-        "assumptions": ["One developer"],
-        "notes": [],
-    },
+GEMINI_JSON = {
+    "stages": [
+        {
+            "name": "API",
+            "tasks": [{"description": "Build endpoint", "min_days": 1, "max_days": 2}],
+            "uat_focus": "Send an incident",
+            "uat_min_days": 0.5,
+            "uat_max_days": 1,
+            "production_min_days": 0.5,
+            "production_max_days": 0.5,
+        }
+    ],
+    "assumptions": ["One developer"],
+    "notes": [],
     "risks": [{"kind": "ambiguity", "topic": "Status", "detail": "Which statuses exist?"}],
 }
 
 
-class FakeModel:
-    def __init__(self, structured=None, markdown="", error=None):
-        self.structured = structured if structured is not None else json.dumps(REPORT)
-        self.markdown, self.error, self.received = markdown, error, []
+class FakeGemini(GeminiRequirementsModel):
+    """The real client with only the network call replaced."""
 
-    def structured_report(self, requirements):
-        self.received.append(requirements)
+    def __init__(self, structured=None, markdown="", error=None):
+        super().__init__(None, "test-model", 5)
+        self.structured = structured if structured is not None else json.dumps(GEMINI_JSON)
+        self.markdown, self.error, self.prompts = markdown, error, []
+
+    def _generate(self, prompt, **config):
+        self.prompts.append(prompt)
         if self.error:
             raise self.error
-        return self.structured
-
-    def markdown_report(self, requirements):
-        return self.markdown
+        return self.structured if config else self.markdown
 
 
 def client(model=None, **settings):
-    app = create_app(Settings(**settings), model or FakeModel())
+    app = create_app(Settings(**settings), model or FakeGemini())
     return TestClient(app, raise_server_exceptions=False)
 
 
 def test_returns_validated_report():
-    model = FakeModel()
+    model = FakeGemini()
     response = client(model).post(URL, json={"requirements": f"  {TEXT}\n"})
     assert response.status_code == 200
-    assert response.json()["report"] == REPORT
-    assert model.received == [TEXT]
+    body = response.json()
+    stage = body["report"]["stages"][0]
+    assert stage["tasks"] == [{"description": "Build endpoint", "effort": {"min": 1, "max": 2}}]
+    assert stage["uat_focus"] == "Send an incident"
+    assert body["report"]["risks"] == GEMINI_JSON["risks"]
+    assert body["report"]["estimation"]["assumptions"] == ["One developer"]
+    assert body["plan"]["duration"] == {"min": 2, "max": 3.5}
+    assert f"<business_requirements>\n{TEXT}\n</business_requirements>" in model.prompts[0]
     assert "default-src 'self'" in response.headers["content-security-policy"]
 
 
 def test_falls_back_to_markdown_when_json_is_invalid():
-    model = FakeModel(structured='{"tasks": 1}', markdown="## Technical Tasks\n- Do it\n")
+    model = FakeGemini(structured='{"stages": 1}', markdown="## Technical Tasks\n- Do it\n")
     response = client(model).post(URL, json={"requirements": TEXT})
-    assert response.json()["report"]["tasks"] == [{"area": None, "tasks": ["Do it"]}]
+    body = response.json()
+    assert body["report"]["stages"][0]["tasks"] == [{"description": "Do it", "effort": None}]
+    assert body["plan"] is None
 
 
 def test_unusable_answer_is_an_error():
-    response = client(FakeModel(structured="nope", markdown="nope")).post(
+    response = client(FakeGemini(structured="nope", markdown="nope")).post(
         URL, json={"requirements": TEXT}
     )
     assert (response.status_code, response.json()["error"]["code"]) == (502, "ai_bad_response")
@@ -77,11 +91,11 @@ def test_unusable_answer_is_an_error():
 
 @pytest.mark.parametrize("value", ["", "   \n ", "short", "1234567890 !!", None, 5])
 def test_rejects_invalid_input_without_calling_the_model(value):
-    model = FakeModel()
+    model = FakeGemini()
     response = client(model).post(URL, json={"requirements": value})
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_requirements"
-    assert model.received == []
+    assert model.prompts == []
 
 
 def test_rejects_long_and_oversized_input():
@@ -138,7 +152,7 @@ def test_limiter_window_daily_cap_and_concurrency():
 
 
 def test_unexpected_errors_reveal_nothing():
-    response = client(FakeModel(error=RuntimeError("secret-key-123"))).post(
+    response = client(FakeGemini(error=RuntimeError("secret-key-123"))).post(
         URL, json={"requirements": TEXT}
     )
     assert response.status_code == 500

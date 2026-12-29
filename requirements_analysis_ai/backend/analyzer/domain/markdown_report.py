@@ -8,7 +8,7 @@ and never drops a line: whatever does not fit a field is kept as a note.
 import re
 from dataclasses import dataclass, field
 
-from .models import AnalysisReport, EffortItem, Estimation, Risk, TaskArea
+from .models import AnalysisReport, EffortItem, Estimation, Risk, Stage, Task
 
 
 def split_analysis_sections(text: str) -> dict:
@@ -79,16 +79,17 @@ def _plain(text: str) -> str:
     return text.replace("**", "").strip().rstrip(":").strip()
 
 
-def _tasks(nodes: list[_Node]) -> list[TaskArea]:
-    areas: list[TaskArea] = []
+def _stages(nodes: list[_Node]) -> list[Stage]:
+    stages: list[Stage] = []
     for node in nodes:
         if node.children:
-            areas.append(TaskArea(area=_plain(node.text), tasks=node.flatten()))
-        elif areas and areas[-1].area is None:
-            areas[-1].tasks.append(node.text)
+            tasks = [Task(description=text) for text in node.flatten()]
+            stages.append(Stage(name=_plain(node.text), tasks=tasks))
+        elif stages and stages[-1].name is None:
+            stages[-1].tasks.append(Task(description=node.text))
         else:
-            areas.append(TaskArea(area=None, tasks=[node.text]))
-    return areas
+            stages.append(Stage(tasks=[Task(description=node.text)]))
+    return stages
 
 
 def _estimation(nodes: list[_Node]) -> Estimation:
@@ -131,7 +132,7 @@ def parse_markdown_report(text: str) -> AnalysisReport | None:
     if not any(s.strip() for s in sections.values()):
         return None
     return AnalysisReport(
-        tasks=_tasks(_outline(sections["tasks"])),
+        stages=_stages(_outline(sections["tasks"])),
         estimation=_estimation(_outline(sections["estimation"])),
         risks=_risks(_outline(sections["risks"])),
     )

@@ -31,7 +31,10 @@ An AI-powered application that analyzes business requirements written in
 natural language and extracts technical tasks, effort estimations and
 potential risks.
 
-Built with React, FastAPI and Google Gemini.
+Built with React, FastAPI and Google Gemini, with CI/CD on GitHub Actions
+and Railway.
+
+🔗 [Live demo](https://ai-requirements-analyzer-production.up.railway.app)
 
 📁 `requirements_analysis_ai/`
 
@@ -45,6 +48,8 @@ Built with React, FastAPI and Google Gemini.
 - Artificial Intelligence & Large Language Models (LLMs)
 - Prompt Engineering
 - Business Requirements Analysis
+- React & FastAPI
+- CI/CD with GitHub Actions, Docker and Railway
 - Software Engineering Best Practices
 - Git & GitHub
 

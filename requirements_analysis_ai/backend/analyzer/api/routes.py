@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, field_validator
 
-from ..domain.models import AnalysisReport
+from ..domain.analysis_service import Analysis
 from .limits import client_id
 
 router = APIRouter(prefix="/api/v1")
@@ -26,8 +26,7 @@ class AnalysisRequest(BaseModel):
         return value
 
 
-class AnalysisResponse(BaseModel):
-    report: AnalysisReport
+class AnalysisResponse(Analysis):
     model: str
     generated_at: datetime
 
@@ -48,7 +47,10 @@ def create_analysis(body: AnalysisRequest, request: Request) -> AnalysisResponse
     if len(body.requirements) > state.settings.max_requirements_chars:
         raise RequirementsTooLong(state.settings.max_requirements_chars)
     with state.limiter.analysis_slot(client_id(request, state.settings.trusted_ip_header)):
-        report = state.service.analyze(body.requirements)
+        analysis = state.service.analyze(body.requirements)
     return AnalysisResponse(
-        report=report, model=state.settings.gemini_model, generated_at=datetime.now(UTC)
+        report=analysis.report,
+        plan=analysis.plan,
+        model=state.settings.gemini_model,
+        generated_at=datetime.now(UTC),
     )

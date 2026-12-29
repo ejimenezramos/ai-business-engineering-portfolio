@@ -2,13 +2,13 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App.jsx'
-import { SAMPLE_REPORT } from '../data/sample.js'
+import { SAMPLE_ANALYSIS } from '../data/sample.js'
 
 const TEXT = 'Users must be able to submit incidents.'
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body })
 const failure = (status, code, retry = null) =>
   reply(status, { error: { code, message: `Message for ${code}`, retry_after_seconds: retry } })
-const success = () => reply(200, { report: SAMPLE_REPORT, generated_at: '2026-12-29T10:00:00Z' })
+const success = () => reply(200, { ...SAMPLE_ANALYSIS, generated_at: '2026-12-29T10:00:00Z' })
 
 let user
 beforeEach(() => {
@@ -29,27 +29,71 @@ test('empty input shows an error and calls nothing', async () => {
   expect(fetch).not.toHaveBeenCalled()
 })
 
-test('shows the three result blocks and moves focus to them', async () => {
+test('shows the plan and the three result blocks', async () => {
   fetch.mockResolvedValue(success())
   render(<App />)
   await user.type(field(), TEXT)
   await submit()
-  expect(await screen.findByRole('heading', { name: 'Analysis' })).toHaveFocus()
+  expect(await screen.findByRole('heading', { name: /Delivery plan: 16.5–28/ })).toHaveFocus()
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ requirements: TEXT })
-  expect(screen.getByText('Data Modeling')).toBeVisible()
+  expect(
+    screen.getByRole('button', {
+      name: /Data Modeling.*in the test environment on day 5.*in production on day 6/,
+    }),
+  ).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Data Modeling' })).toBeVisible()
+  expect(screen.getByText('Accepted: day 9–14')).toBeVisible()
+
+  await user.click(screen.getByRole('radio', { name: 'Lowest estimate' }))
+  expect(screen.getByRole('button', { name: /Data Modeling.*test environment on day 3/ })).toBeVisible()
 
   await user.click(screen.getByRole('tab', { name: /Technical tasks/ }))
   await user.keyboard('{ArrowRight}')
   expect(screen.getByRole('tab', { name: /Effort estimate/ })).toHaveFocus()
-  expect(screen.getByRole('heading', { name: 'Assumptions' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'What the estimate assumes' })).toBeVisible()
   await user.keyboard('{End}')
   expect(screen.getByRole('heading', { name: 'Notification Requirements' })).toBeVisible()
+})
 
-  await user.click(screen.getByRole('radio', { name: 'Ambiguity' }))
-  expect(screen.queryByRole('heading', { name: 'Notification Requirements' })).toBeNull()
+test('a stage of the timeline opens its detail', async () => {
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'See an example analysis' }))
+  await user.click(screen.getByRole('tab', { name: /Risks/ }))
+  await user.click(screen.getByRole('button', { name: /^Data Modeling|Data Modeling:/ }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Data Modeling' })).toHaveFocus())
+})
 
-  await user.type(field(), ' More.')
-  expect(screen.getByText(/text has changed since this analysis/)).toBeVisible()
+test('the requirements can be edited without losing the analysis', async () => {
+  fetch.mockResolvedValue(success())
+  render(<App />)
+  await user.type(field(), TEXT)
+  await submit()
+  await user.click(await screen.findByRole('button', { name: 'Edit requirements' }))
+  expect(field()).toHaveFocus()
+  expect(field()).toHaveValue(TEXT)
+  await user.click(screen.getByRole('button', { name: 'Back to the last analysis' }))
+  expect(screen.getByRole('heading', { name: /Delivery plan/ })).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+test('without figures it shows the tasks and explains why there is no timeline', async () => {
+  fetch.mockResolvedValue(
+    reply(200, {
+      report: {
+        stages: [{ name: null, tasks: [{ description: 'Build it', effort: null }] }],
+        estimation: { total: 'About 2 weeks', breakdown: [], assumptions: [], notes: [] },
+        risks: [{ kind: null, topic: null, detail: 'No deadline' }],
+      },
+      plan: null,
+    }),
+  )
+  render(<App />)
+  await user.type(field(), TEXT)
+  await submit()
+  expect(await screen.findByRole('heading', { name: /About 2 weeks/ })).toBeVisible()
+  expect(screen.getByText(/there is no timeline/)).toBeVisible()
+  expect(screen.getByText('Build it')).toBeVisible()
+  expect(screen.getByText('No deadline')).toBeInTheDocument()
 })
 
 test('an error keeps the text and can be retried', async () => {
@@ -62,7 +106,7 @@ test('an error keeps the text and can be retried', async () => {
   )
   expect(field()).toHaveValue(TEXT)
   await user.click(screen.getByRole('button', { name: 'Try again' }))
-  expect(await screen.findByRole('heading', { name: 'Analysis' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: /Delivery plan/ })).toBeVisible()
 })
 
 test('a usage limit blocks the retry until the wait is over', async () => {
@@ -111,7 +155,8 @@ test('clearing can be undone', async () => {
 test('empty sections say so, as in the original version', async () => {
   fetch.mockResolvedValue(
     reply(200, {
-      report: { tasks: [], estimation: { total: null, breakdown: [], assumptions: [], notes: [] }, risks: [] },
+      plan: null,
+      report: { stages: [], estimation: { total: null, breakdown: [], assumptions: [], notes: [] }, risks: [] },
     }),
   )
   render(<App />)
@@ -122,9 +167,9 @@ test('empty sections say so, as in the original version', async () => {
   expect(screen.getByText('No risks identified.')).toBeInTheDocument()
 })
 
-test('the recorded example is labelled and does not call the server', async () => {
+test('the example is labelled and does not call the server', async () => {
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'See a recorded example' }))
-  expect(screen.getByRole('heading', { name: 'Example analysis' })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'See an example analysis' }))
+  expect(screen.getByText('Example.')).toBeVisible()
   expect(fetch).not.toHaveBeenCalled()
 })

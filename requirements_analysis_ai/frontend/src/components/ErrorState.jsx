@@ -40,7 +40,7 @@ export default function ErrorState({ error, onRetry }) {
   return (
     <section
       aria-labelledby="error-title"
-      className="flex max-w-3xl gap-4 rounded-md border border-risk bg-risk-soft p-5 sm:p-6"
+      className="on-surface flex gap-4 rounded-2xl bg-risk-soft p-6 text-ink sm:p-8"
     >
       <Icon aria-hidden size={26} className="mt-0.5 shrink-0 text-risk" />
       <div>
@@ -54,7 +54,7 @@ export default function ErrorState({ error, onRetry }) {
             type="button"
             aria-disabled={wait > 0}
             onClick={() => wait === 0 && onRetry()}
-            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md bg-accent px-4 font-semibold text-on-accent aria-disabled:cursor-not-allowed aria-disabled:bg-sunken aria-disabled:text-ink"
+            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 font-semibold text-on-accent aria-disabled:cursor-not-allowed aria-disabled:bg-sunken aria-disabled:text-ink"
           >
             <RotateCcw aria-hidden size={18} />
             {wait > 0 ? `Try again in ${formatWait(wait)}` : 'Try again'}
