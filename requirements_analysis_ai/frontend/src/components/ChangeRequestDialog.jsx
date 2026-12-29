@@ -105,7 +105,7 @@ export default function ChangeRequestDialog({ analysis, stageIndex, taskIndex, t
         </dl>
       )}
 
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+      <div className="sticky bottom-0 -mx-5 mt-7 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-5 py-4 sm:-mx-8 sm:-mb-8 sm:px-8">
         <button
           type="button"
           aria-pressed={showsJson}
